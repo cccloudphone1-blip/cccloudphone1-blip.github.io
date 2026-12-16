@@ -57,7 +57,69 @@ nav.compact{top:8px;padding:3px 12px}nav.compact .brand small{display:none}
 .modal .rail{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media(max-width:700px){.modal .rail{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
-</head>
+<style id="nav-original">
+nav{position:fixed;z-index:9;top:20px;left:50%;transform:translateX(-50%);width:min(94%,1180px);display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-radius:40px;background:#ffffff12;backdrop-filter:blur(24px) saturate(160%);border:1px solid #ffffff35;box-shadow:inset 0 1px 2px #ffffff50,0 12px 40px #0005}
+.brand{font-weight:800;letter-spacing:-1px;font-size:19px}
+.brand small{color:#d8b887;font-size:9px;letter-spacing:3px;display:block}
+.tabs{display:flex;position:relative;gap:3px}
+.tabs button{background:none;padding:12px 18px;z-index:1;white-space:nowrap}
+.drop{position:absolute;left:0;top:0;height:100%;border-radius:30px;background:linear-gradient(150deg,#ffffff40,#ffffff0b);box-shadow:inset 0 1px 2px #fff8,inset 0 -2px 5px #fff2,0 5px 12px #0003;transition:all .55s cubic-bezier(.2,1.5,.4,1);pointer-events:none}
+.glass{background:#ffffff17;border:1px solid #ffffff30;border-radius:30px;padding:13px 20px;backdrop-filter:blur(18px);transition:.25s}
+.glass:hover{background:#ffffff35;transform:scale(1.04)}
+nav{top:10px;padding:10px}
+.brand{font-size:15px}
+.tabs{position:fixed;top:calc(100dvh - 85px);left:0;right:0;justify-content:space-around;background:#24252be8;border:1px solid #fff3;border-radius:30px;padding:5px;backdrop-filter:blur(20px)}
+.tabs button{padding:12px 10px;font-size:12px}
+/* V2: optical glass and responsive touch */
+h1,h2,.brand{font-family:Onest,'Onest',sans-serif}
+.brand{font-weight:700;letter-spacing:-.055em}
+nav{padding:7px 12px}
+.tabs{isolation:isolate;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;gap:0;padding:4px;overflow:visible}
+.tabs button{flex:1;position:relative;touch-action:none;min-width:0;z-index:2}
+.tabs.dragging,.tabs.dragging button{cursor:grabbing}
+.drop{top:4px;height:calc(100% - 8px);left:0;transition:none;transform-origin:center;will-change:transform;z-index:1;background:linear-gradient(155deg,#fff4,#ffffff08 48%,#ffffff18);border:1px solid #ffffff50;box-shadow:inset 0 1px 3px #fffd,inset 0 -2px 4px #ffffff30,0 5px 16px #0005;backdrop-filter:blur(3px) saturate(1.4);-webkit-backdrop-filter:blur(3px) saturate(1.4)}
+.drop:before,.drop:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.drop:before{background:linear-gradient(115deg,#a5d5ff88,transparent 25%,transparent 72%,#ffb6d388);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;padding:2px;opacity:.18;transition:opacity .2s}
+.drop:after{box-shadow:inset 4px 0 8px #b3d9ff35,inset -4px 0 8px #ffc2c735;opacity:.2}
+.dragging .drop:before,.dragging .drop:after{opacity:1}
+.dragging .drop{backdrop-filter:url(#refraction) blur(2px) saturate(1.55);-webkit-backdrop-filter:blur(3px) saturate(1.55)}
+.movie:active,.glass:active,.primary:active{transform:scale(.96)}
+nav{top:10px;padding:6px 12px}
+.brand{font-size:16px}
+nav>.glass{padding:9px 14px}
+.tabs{position:fixed;top:auto;bottom:calc(12px + env(safe-area-inset-bottom));left:3%;right:3%;width:94%;padding:4px;gap:0;z-index:10;background:#24252bc0;backdrop-filter:blur(18px) saturate(1.3)}
+.tabs button{padding:13px 2px;font-size:clamp(10px,2.8vw,13px)}
+.aurora-footer .brand{font-size:28px}
+h1,h2,.brand{font-weight:600!important;letter-spacing:-.045em}
+.drop{will-change:transform,width}
+.drop{background:radial-gradient(ellipse at var(--lx,50%) var(--ly,20%),#fff5,transparent 65%),linear-gradient(145deg,#ffffff28,#ffffff08)!important}
+.drop:after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 2px 1px 3px #a7d8ff88,inset -2px -1px 3px #ffb5c588;pointer-events:none}
+.rail,.v7flow,.tabs{scrollbar-width:none}
+.drop{isolation:isolate;overflow:hidden}
+.drop:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse at var(--lx,50%) var(--ly,30%),#fff5,transparent 55%);box-shadow:inset 1px 1px 2px #bce5ff88,inset -1px -1px 2px #ffc5d788;opacity:.65}
+.dragging .drop:after{opacity:1;box-shadow:inset 2px 1px 4px #a9dfffaa,inset -2px -1px 4px #ffc4dbaa}
+body.atlas-playing nav{backdrop-filter:none}
+.glass11canvas{width:100%;height:150px;border-radius:24px;touch-action:none}
+.glass,.drop,nav,.tabs,.u9nav button,.inf10 button{--gx:50%;--gy:20%;background-image:radial-gradient(ellipse at var(--gx) var(--gy),#ffffff29,transparent 65%),linear-gradient(145deg,#ffffff18,#ffffff03 55%,#ffffff12);box-shadow:inset 0 1px 1px #ffffff55,inset 1px 0 2px #a5d5ff38,inset -1px -1px 2px #ffc3dc38,0 6px 22px #0003}
+.glass,.drop,.u9nav button,.inf10 button{backdrop-filter:blur(9px) saturate(1.5);-webkit-backdrop-filter:blur(9px) saturate(1.5)}
+.drop{backdrop-filter:blur(3px) saturate(1.5);-webkit-backdrop-filter:blur(3px) saturate(1.5)}
+.dragging .drop,.glass.v12held{backdrop-filter:url(#v12optics) blur(2px) saturate(1.45)}
+.glass.v12held{scale:1.12}
+.glass{transition:scale .38s cubic-bezier(.2,1.5,.4,1),background-color .2s}
+.drop:before{opacity:.55}
+.dragging .drop:before{opacity:1}
+.v12lite .glass,.v12lite .drop,.v12lite nav,.v12lite .tabs{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.glass.v12held{scale:1}
+nav{background:linear-gradient(115deg,rgba(17,22,30,.58),rgba(24,32,43,.36));border-color:#ffffff30;box-shadow:inset 0 1px 1px #ffffff38,0 8px 28px #0004;backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%)}
+nav .tabs{background:transparent!important;background-image:none!important;box-shadow:none!important;border:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:40px;isolation:auto}
+nav .tabs button{background:transparent;color:#fff;text-shadow:0 1px 4px #0009;padding-block:10px}
+nav .drop{background:linear-gradient(145deg,#ffffff24,#ffffff06 55%,#ffffff12);border-color:#ffffff45;box-shadow:inset 0 1px 2px #ffffff65,inset 0 -1px 2px #ffffff20,0 3px 10px #0003}
+nav .drop:before{opacity:.25}
+nav .dragging .drop:before{opacity:1}
+nav>.glass{background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff35;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 1px 4px #0009;padding:10px 16px}
+nav .tabs button{padding-inline:10px}
+nav>.glass{padding-inline:12px}
+</style></head>
 <body>
 <nav><div class="brand">h0syh0aπg<small>CINEMA</small></div>
 <div class="tabs" role="group" aria-label="Danh mục phim"><div class="drop"></div><button data-cat="all">Khám phá</button><button data-cat="movie">Phim lẻ</button><button data-cat="series">Phim bộ</button><button data-cat="saved">Danh sách</button></div>
