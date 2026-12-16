@@ -119,7 +119,7 @@ nav>.glass{background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff35;backdrop-fi
       eps.forEach(function(s,si){
         html+='<h3>'+esc(s.server_name)+'</h3><div style="display:flex;gap:8px;flex-wrap:wrap">';
         (s.server_data||[]).forEach(function(ep,i){
-          html+='<button data-embed="'+esc(ep.link_embed)+'" style="padding:10px 16px;border-radius:20px;cursor:pointer;background:#1c1f2a;color:#fff;border:1px solid #ffffff33">'+esc(ep.name||('Tập '+(i+1)))+'</button>';
+          html+='<button data-embed="'+esc(ep.link_embed)+'" style="padding:10px 16px;border-radius:20px;cursor:pointer;background:#1c1f2a!important;color:#fff!important;border:1px solid #ffffff33">'+esc(ep.name||('Tập '+(i+1)))+'</button>';
         });
         html+='</div>';
       });
@@ -145,6 +145,16 @@ nav>.glass{background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff35;backdrop-fi
       var ht=hero.querySelector('h1');if(ht)ht.textContent=items[0].name;}
     var st=document.getElementById('atlasStatus');if(st)st.textContent=items.length+' phim thật từ VSMov · tổng 22.580 phim';
   }).catch(function(){});
+  window.results=function(v){
+    var box=document.getElementById('searchResults')||document.querySelector('#overlay .results')||document.querySelector('.search-results');
+    if(!v||!v.trim())return;
+    fetch(API+'/tim-kiem?keyword='+encodeURIComponent(v.trim())+'&limit=24').then(function(r){return r.json()}).then(function(d){
+      var items=d.items||[];
+      var html=items.length?items.map(function(m){return '<a href="/phim/'+encodeURIComponent(m.slug)+'" style="display:flex;gap:12px;align-items:center;padding:10px;color:#fff;text-decoration:none"><img src="'+esc(m.thumb_url||m.poster_url)+'" style="width:44px;height:64px;object-fit:cover;border-radius:8px"><span>'+esc(m.name)+' · '+esc(m.year||'')+'</span></a>'}).join(''):'Không tìm thấy phim';
+      if(box)box.innerHTML=html;
+      var el=document.getElementById('discover');if(el&&items.length)el.innerHTML=items.map(card).join('');
+    }).catch(function(){});
+  };
   var q=document.getElementById('q');
   if(q){q.addEventListener('keydown',function(e){if(e.key==='Enter'&&q.value.trim()){
     fetch(API+'/tim-kiem?keyword='+encodeURIComponent(q.value.trim())+'&limit=24').then(function(r){return r.json()}).then(function(d){
