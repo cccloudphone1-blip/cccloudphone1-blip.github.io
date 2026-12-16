@@ -20,7 +20,11 @@
     backBufferLength: 30,
     abrEwmaDefaultEstimate: 2500000,
     fragLoadingTimeOut: 20000,
-    fragLoadingMaxRetry: 4,
+    fragLoadingMaxRetry: 2,
+    fragLoadingRetryDelay: 500,
+    maxFragLookUpTolerance: 0.25,
+    nudgeOffset: 0.1,
+    nudgeMaxRetry: 5,
     manifestLoadingTimeOut: 12000,
     manifestLoadingMaxRetry: 4,
     levelLoadingTimeOut: 12000,
@@ -88,6 +92,11 @@
       if (subLayer.textContent !== cur) subLayer.textContent = cur;
       if (hooks.onTime) hooks.onTime(video.currentTime);
     });
+    video.addEventListener('seeking', function () {
+      notice('Đang tải đoạn phim…');
+      if (hls) hls.startLoad(video.currentTime);
+    });
+    video.addEventListener('playing', function () { if (noticeEl.textContent) notice(''); });
     video.addEventListener('ended', function () { if (hooks.onEnded) hooks.onEnded(); });
 
     function loadSubtitles(list) {
