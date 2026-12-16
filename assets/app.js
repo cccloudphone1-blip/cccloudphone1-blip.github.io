@@ -288,10 +288,11 @@
         if (intl) intl.onclick = function () { playIntl(); };
       }
 
-      function start(resolved, badge, startAt) {
+      function start(resolved, badge, startAt, embedUrl) {
         document.getElementById('sourceBadge').textContent = badge;
         fillSubs(resolved.subtitles);
-        player.play(resolved.url, startAt || 0, resolved.subtitles);
+        if (badge === 'VSMov' && embedUrl) player.playEmbed(embedUrl);
+        else player.play(resolved.url, startAt || 0, resolved.subtitles);
       }
       function play(serverIdx, epIdx, startAt) {
         var seq = ++playSeq;
@@ -304,13 +305,13 @@
           Promise.all([resolveVsmov(ep.link_embed, 4500), resolve123Embed(m.tmdb.id)])
             .then(function (r) {
               if (seq !== playSeq) return;
-              if (!r[0].failed) start(r[0], 'VSMov', startAt);
+              if (!r[0].failed) start(r[0], 'VSMov', startAt, ep.link_embed);
               else if (!r[1].failed) start(r[1], '123Embed', startAt);
-              else start(r[0], 'VSMov', startAt);
+              else start(r[0], 'VSMov', startAt, ep.link_embed);
             });
         } else {
           resolveVsmov(ep.link_embed).then(function (r) {
-            if (seq === playSeq) start(r, 'VSMov', startAt);
+            if (seq === playSeq) start(r, 'VSMov', startAt, ep.link_embed);
           });
         }
       }
