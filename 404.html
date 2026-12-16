@@ -119,7 +119,7 @@ nav>.glass{background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff35;backdrop-fi
       eps.forEach(function(s,si){
         html+='<h3>'+esc(s.server_name)+'</h3><div style="display:flex;gap:8px;flex-wrap:wrap">';
         (s.server_data||[]).forEach(function(ep,i){
-          html+='<button data-embed="'+esc(ep.link_embed)+'" style="padding:10px 16px;border-radius:20px;cursor:pointer">'+esc(ep.name||('Tập '+(i+1)))+'</button>';
+          html+='<button data-embed="'+esc(ep.link_embed)+'" style="padding:10px 16px;border-radius:20px;cursor:pointer;background:#1c1f2a;color:#fff;border:1px solid #ffffff33">'+esc(ep.name||('Tập '+(i+1)))+'</button>';
         });
         html+='</div>';
       });
