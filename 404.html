@@ -94,6 +94,7 @@ const poster=m=>imgUrl(m.thumb_url)||imgUrl(m.poster_url);
 const backdrop=m=>imgUrl(m.poster_url)||imgUrl(m.thumb_url);
 const votes=m=>Number((m.tmdb&&m.tmdb.vote_count)||0);
 const byFame=(a,b)=>votes(b)-votes(a);
+const franKey=m=>{const t=String(m.origin_name||m.name||m.slug).toLowerCase().replace(/^(the|a|an)\s+/,'').replace(/\b(season|part|phần)\b.*$/,'').replace(/[^a-z0-9\u00c0-\u024f ]/g,' ').replace(/\s+(\d+|ii|iii|iv|v)$/,'').trim();const w=t.split(/\s+/).filter(Boolean);return typeOf(m)+':'+(w.length&&w[0].length>=4?w[0]:t)};
 const epNum=e=>{const m=String((e&&e.name)||'').match(/\d+/);return m?parseInt(m[0],10):null};
 function sortedEps(server){const eps=[...((server&&server.server_data)||[])];const nums=eps.map(epNum);if(eps.length>1&&nums.filter(n=>n!=null).length>=eps.length*.8)eps.sort((a,b)=>(epNum(a)??1e9)-(epNum(b)??1e9));return eps}
 async function api(path){let err;for(let i=0;i<2;i++){try{const r=await fetch(API+path);if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){err=e;await new Promise(r=>setTimeout(r,600))}}throw err}
@@ -114,7 +115,7 @@ function setCat(c,scroll=true){cat=c;const b=document.querySelector(`[data-cat="
  const usedSlugs=new Set([...railSlugs,...rail2List.map(m=>m.slug)]);const seen3=new Set();
  const sr=$('#seriesRail');if(sr){sr.closest('section').hidden=(c==='movie');sr.innerHTML=cards([...recs,...pop,...movies].filter(m=>allowed(m)&&typeOf(m)==='series'&&!usedSlugs.has(m.slug)&&!seen3.has(m.slug)&&seen3.add(m.slug)).slice(0,18))}
  if(c==='movie'||c==='series')hero(0);
- const chartSeen=new Set();const chart=[...(pop.length?pop:recs),...[...recs].sort(byFame)].filter(m=>(c!=='movie'&&c!=='series'||typeOf(m)===c)&&!chartSeen.has(m.slug)&&chartSeen.add(m.slug)).slice(0,10);
+ const chartSeen=new Set(),chartFran=new Set();const chart=[...(pop.length?pop:recs),...[...recs].sort(byFame)].filter(m=>(c!=='movie'&&c!=='series'||typeOf(m)===c)&&!chartSeen.has(m.slug)&&chartSeen.add(m.slug)&&!chartFran.has(franKey(m))&&chartFran.add(franKey(m))).slice(0,10);
  $('#rankRail').innerHTML=chart.map((m,i)=>`<button class="rankitem" aria-label="${esc(m.name)}" onclick="detail('${esc(m.slug)}')"><em>${i+1}</em><img loading="lazy" src="${esc(poster(m))}" alt=""></button>`).join('');
  if(scroll){window.scrollTo({top:0,behavior:'smooth'});loadLibrary(libPages[(c==='movie'||c==='series')?c:'all']||1);if(curMood)moodSearch(curMood.slug,curMood.btn)}}
 function moveDrop(b){if(!b)return;const drop=$('.drop');drop.style.width=Math.max(1,b.offsetWidth-2)+'px';drop.style.transform=`translateX(${b.offsetLeft+1}px)`}
@@ -236,7 +237,7 @@ async function init(){try{
   recs=movies.filter(allowed);
   const pool=[...(pl1.items||[]),...(pl2.items||[]),...(pb1.items||[]),...(pb2.items||[]),...(pb3.items||[]),...extra.flatMap(x=>x.items||[]),...movies];pool.forEach(m=>{if(m&&m.slug&&!findMovie(m.slug))movies.push(m)});
   const seenTmdb=new Set();pop=pool.filter(m=>{if(!allowed(m)||votes(m)<500)return false;const k=(m.tmdb&&m.tmdb.id)?typeOf(m)+':'+m.tmdb.id:m.slug;if(seenTmdb.has(k))return false;seenTmdb.add(k);return true}).sort(byFame);
-  const seenFran=new Set();pop=pop.filter(m=>{const t=String(m.origin_name||m.name||m.slug).toLowerCase().replace(/^(the|a|an)\s+/,'').replace(/\b(season|part|phần)\b.*$/,'').replace(/[^a-z0-9\u00c0-\u024f ]/g,' ').replace(/\s+(\d+|ii|iii|iv|v)$/,'').trim();const k=typeOf(m)+':'+(t.split(/\s+/)[0].length>=4?t.split(/\s+/)[0]:t);if(seenFran.has(k))return false;seenFran.add(k);return true});
+  const seenFran=new Set();pop=pop.filter(m=>{const k=franKey(m);if(seenFran.has(k))return false;seenFran.add(k);return true});
   const pg=p1.pagination||{};libTotalPages=pg.totalPages||1;libTotal=pg.totalItems||movies.length;
   hero(0);setCat('all',false);
   $('#rail2').innerHTML=cards((pop.length?pop.slice(10,28):recs.slice(18,36)));
