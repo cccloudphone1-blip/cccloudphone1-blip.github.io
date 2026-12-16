@@ -141,9 +141,10 @@ async function detail(slug,push=true){openModal('<button class="glass close" onc
   for(const cs of catSlugs){try{const rd=await api('/the-loai/'+encodeURIComponent(cs)+'?limit=100');related.push(...(rd.items||[]))}catch(e){}}
   const relCount={};related.forEach(x=>relCount[x.slug]=(relCount[x.slug]||0)+1);related=related.filter((x,i,a)=>x.slug!==slug&&allowed(x)&&typeOf(x)===typeOf(m)&&a.findIndex(y=>y.slug===x.slug)===i).sort((a,b)=>(relCount[b.slug]-relCount[a.slug])||byFame(a,b));
   const relBase=x=>String(x.origin_name||x.name||x.slug).toLowerCase().replace(/\s*-?\s*(phần|season|part)\s*\d+.*$/i,'').trim();
-  const relCand=related.filter(x=>relBase(x)!==relBase(m)).slice(0,48);
+  const seenCand=new Set();const relCand=related.filter(x=>{const k=relBase(x);if(k===relBase(m)||seenCand.has(k))return false;seenCand.add(k);return true}).slice(0,48);
   const relVerified=(await Promise.all(relCand.map(async x=>{try{if(!detailCache.has(x.slug))detailCache.set(x.slug,await api('/phim/'+encodeURIComponent(x.slug)));const dd=detailCache.get(x.slug);const cats=((dd.movie||{}).category||[]).map(c=>c.slug);const eps2=(dd.episodes||[]).reduce((a,y)=>a+(y.server_data||[]).length,0);return eps2>0&&cats[0]===catSlugs[0]?x:null}catch(e){return null}}))).filter(Boolean);
-  if(relVerified.length>=1){const seenRel=new Set();related=relVerified.filter(x=>{const k=relBase(x);if(seenRel.has(k))return false;seenRel.add(k);return true}).slice(0,6)}
+  if(relVerified.length>=1){const seenRel=new Set();related=relVerified.filter(x=>{const k=relBase(x);if(seenRel.has(k))return false;seenRel.add(k);return true}).slice(0,6);
+   if(related.length<6)for(const x of relCand){if(related.length>=6)break;const k=relBase(x);if(seenRel.has(k))continue;seenRel.add(k);related.push(x)}}
   related.forEach(x=>{if(!findMovie(x.slug))movies.push(x)});
   if(related.length<1)related=[...related,...pop,...recs].filter((x,i,a)=>x.slug!==slug&&typeOf(x)===typeOf(m)&&a.findIndex(y=>y.slug===x.slug)===i).sort(byFame).slice(0,6);
   openModal(`<button class="glass close" onclick="closeModal()">×</button><img class="detail-img" src="${esc(backdrop(m))}" alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${esc(poster(m))}'}else this.style.display='none'"><h2>${esc(m.name)}</h2><p>${esc(m.origin_name||'')}</p><p>${esc(meta)}</p><p>${esc(String(m.content||'').replace(/<[^>]+>/g,''))}</p>
@@ -191,7 +192,7 @@ async function moodSearch(slug,btn){const req=++moodReq,catAt=cat;curMood={slug,
   const seenB=new Set();let cand=(d.items||[]).filter(allowed).sort(byFame).filter(m=>{const k=baseKey(m);if(seenB.has(k))return false;seenB.add(k);return true});
   if(catAt==='movie'||catAt==='series')cand=cand.filter(m=>typeOf(m)===catAt).slice(0,36);else cand=cand.slice(0,36);
   const verified=await Promise.all(cand.map(async m=>{try{if(!detailCache.has(m.slug))detailCache.set(m.slug,await api('/phim/'+encodeURIComponent(m.slug)));const dd=detailCache.get(m.slug);const cats=((dd.movie||{}).category||[]).map(c=>c.slug);const ix=cats.indexOf(slug);const eps=(dd.episodes||[]).reduce((a,x)=>a+(x.server_data||[]).length,0);const ok=eps>0&&ix>=0&&(cats.slice(0,ix).every(c=>c==='phim-nhac')||(catAt==='series'&&typeOf(m)==='series'&&ix<=2));return ok?{m,ix}:null}catch(e){return null}}));
-  let items=verified.filter(Boolean).sort((a,b)=>a.ix-b.ix||byFame(a.m,b.m)).map(x=>x.m);if(items.length<6)items=cand;
+  let items=verified.filter(Boolean).sort((a,b)=>byFame(a.m,b.m)||a.ix-b.ix).map(x=>x.m);const famousMood=items.filter(m=>votes(m)>=100);if(famousMood.length>=12)items=famousMood;if(items.length<6)items=cand;
   if(catAt==='movie'||catAt==='series'){const typed=items.filter(m=>typeOf(m)===catAt);items=typed.length>=1?typed:cand.filter(m=>typeOf(m)===catAt)}
   items.forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
   if(req!==moodReq)return;$('#moodRail').innerHTML=cards(items.slice(0,18))}catch(e){if(req===moodReq)$('#moodRail').innerHTML='<p class="state-note">Không tải được mục này.</p>'}}
