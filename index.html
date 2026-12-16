@@ -20,14 +20,14 @@ main{max-width:1600px;margin:auto}.section{margin-bottom:clamp(45px,7vw,100px)}.
 .ep-chip{padding:10px 14px;border-radius:999px;background:#ffffff17;border:1px solid #ffffff30}
 .ep-chip.on{background:#f5f2eb;color:#111;font-weight:700}
 .libbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0}
-.libbar .glass:disabled{opacity:.35;cursor:default}
+.libbar .glass:disabled{opacity:.55;color:#b9bcc6;cursor:default}
 .state-note{color:#c1c1c8;padding:28px 0}
 .result{width:100%;text-align:left}
 .modal .rail{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:700px){.modal .rail{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* QA fixes 2026-12-16 night */
-nav{background:#101116d9;text-shadow:0 1px 8px #000c;transition:top .25s,padding .25s}
+nav{background:#101116f5;box-shadow:0 10px 34px #000a;text-shadow:0 1px 8px #000c;transition:top .25s,padding .25s}
 nav.compact{top:8px;padding:3px 12px}nav.compact .brand small{display:none}
 .poster .noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;color:#cfd3dc;font-weight:600;line-height:1.35}
 .hero h1{line-height:1.12;padding-top:.1em;overflow:visible}
@@ -142,7 +142,7 @@ async function detail(slug,push=true){openModal('<button class="glass close" onc
   const catSlugs=(m.category||[]).map(c=>c.slug).filter(c=>c&&c!=='lgbt'&&c!=='phim-nhac').sort((a,b)=>((catPrio.indexOf(a)+1)||99)-((catPrio.indexOf(b)+1)||99)).slice(0,2);
   for(const cs of catSlugs){try{const rd=await api('/the-loai/'+encodeURIComponent(cs)+'?limit=100');related.push(...(rd.items||[]))}catch(e){}}
   const relCount={};related.forEach(x=>relCount[x.slug]=(relCount[x.slug]||0)+1);related=related.filter((x,i,a)=>x.slug!==slug&&allowed(x)&&typeOf(x)===typeOf(m)&&a.findIndex(y=>y.slug===x.slug)===i).sort((a,b)=>(relCount[b.slug]-relCount[a.slug])||byFame(a,b));
-  const relBase=x=>String(x.origin_name||x.name||x.slug).toLowerCase().replace(/\s*-?\s*(phần|season|part)\s*\d+.*$/i,'').trim();
+  const relBase=x=>{const t=String(x.origin_name||x.name||x.slug).toLowerCase().replace(/^(the|a|an)\s+/,'').replace(/[^a-z0-9\u00c0-\u024f ]/g,' ').trim();const w=t.split(/\s+/).filter(Boolean);return w.length&&w[0].length>=4?w[0]:t};
   const seenCand=new Set();const relCand=related.filter(x=>{const k=relBase(x);if(k===relBase(m)||seenCand.has(k))return false;seenCand.add(k);return true}).slice(0,48);
   const relVerified=(await Promise.all(relCand.map(async x=>{try{if(!detailCache.has(x.slug))detailCache.set(x.slug,await api('/phim/'+encodeURIComponent(x.slug)));const dd=detailCache.get(x.slug);const cats=((dd.movie||{}).category||[]).map(c=>c.slug);const eps2=(dd.episodes||[]).reduce((a,y)=>a+(y.server_data||[]).length,0);return eps2>0&&cats[0]===catSlugs[0]?x:null}catch(e){return null}}))).filter(Boolean);
   if(relVerified.length>=1){const seenRel=new Set();related=relVerified.filter(x=>{const k=relBase(x);if(seenRel.has(k))return false;seenRel.add(k);return true}).slice(0,6);
@@ -180,7 +180,7 @@ function searchOpen(){openModal('<button class="glass close" onclick="closeModal
   $('#results').innerHTML='<p class="state-note">Đang tìm…</p>';
   timer=setTimeout(async()=>{try{const queries=[kw];const noThe=kw.replace(/^the\s+/i,'');if(noThe!==kw&&noThe.length>=3)queries.push(noThe);const ds=await Promise.all(queries.map(q=>api('/tim-kiem?keyword='+encodeURIComponent(q)+'&limit=100').catch(()=>({items:[]}))));let d={items:ds.flatMap(x=>x.items||[])};if(!d.items.length&&kw.includes(' ')){const short=kw.split(/\s+/).slice(0,-1).join(' ');if(short.length>=3)d=await api('/tim-kiem?keyword='+encodeURIComponent(short)+'&limit=100')}
    (d.items||[]).forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
-   const seenS=new Set();$('#results').innerHTML=[...(d.items||[])].filter(m=>allowed(m)&&(m.year||votes(m)>0)).sort((a,b)=>{const sc=m=>{const t=((m.origin_name||'')+' '+(m.name||'')).toLowerCase();const k=kw.toLowerCase();return (t.includes(k)?4:0)+(k.split(/\s+/).every(w=>t.includes(w))?2:0)+(t.startsWith(k)?1:0)};return sc(b)-sc(a)||byFame(a,b)}).filter(m=>{const k=(m.tmdb&&m.tmdb.id)?typeOf(m)+':'+m.tmdb.id:m.slug;if(seenS.has(k))return false;seenS.add(k);return true}).map(m=>`<button class="result" data-slug="${esc(m.slug)}" onclick="detail('${esc(m.slug)}')"><img loading="lazy" src="${esc(poster(m))}" alt="" onerror="this.style.visibility='hidden'"><span><strong>${esc(m.name)}</strong><br><small>${esc(m.year||'')} · ${typeOf(m)==='series'?'Phim bộ':'Phim lẻ'}${m.origin_name?' · '+esc(m.origin_name):''}${/trailer/i.test(String(m.episode_current||'')+' '+String(m.quality||''))?' · Chưa có tập phát':''}</small></span></button>`).join('')||'<p class="state-note">Không tìm thấy phim.</p>';
+   const seenS=new Set();$('#results').innerHTML=[...(d.items||[])].filter(m=>allowed(m)&&(m.year||votes(m)>0)).sort((a,b)=>{const sc=m=>{const o=String(m.origin_name||'').toLowerCase().trim(),n=String(m.name||'').toLowerCase().trim(),t=o+' '+n,k=kw.toLowerCase();const yr=Number(m.year)||0;return (o===k||n===k?8:0)+(t.includes(k)?4:0)+(k.split(/\s+/).every(w=>t.includes(w))?2:0)+(t.startsWith(k)?1:0)-(yr>new Date().getFullYear()?10:0)-(/trailer/i.test(String(m.episode_current||'')+' '+String(m.quality||''))?5:0)};return sc(b)-sc(a)||byFame(a,b)}).filter(m=>{const k=(m.tmdb&&m.tmdb.id)?typeOf(m)+':'+m.tmdb.id:m.slug;if(seenS.has(k))return false;seenS.add(k);return true}).map(m=>`<button class="result" data-slug="${esc(m.slug)}" onclick="detail('${esc(m.slug)}')"><img loading="lazy" src="${esc(poster(m))}" alt="" onerror="this.style.visibility='hidden'"><span><strong>${esc(m.name)}</strong><br><small>${esc(m.year||'')} · ${typeOf(m)==='series'?'Phim bộ':'Phim lẻ'}${m.origin_name?' · '+esc(m.origin_name):''}${/trailer/i.test(String(m.episode_current||'')+' '+String(m.quality||''))?' · Chưa có tập phát':''}</small></span></button>`).join('')||'<p class="state-note">Không tìm thấy phim.</p>';
    [...document.querySelectorAll('#results .result')].slice(0,10).forEach(async b=>{try{const sl=b.dataset.slug;if(!detailCache.has(sl))detailCache.set(sl,await api('/phim/'+encodeURIComponent(sl)));const dd=detailCache.get(sl);const eps=(dd.episodes||[]).reduce((a,x)=>a+(x.server_data||[]).length,0);if(!eps&&q.value.trim()===kw){const sm=b.querySelector('small');if(sm&&!sm.textContent.includes('Chưa có tập phát'))sm.textContent+=' · Chưa có tập phát'}}catch(e){}});
   }catch(e){$('#results').innerHTML='<p class="state-note">Tìm kiếm lỗi, thử lại nhé.</p>'}},350)});}
 const detailCache=new Map();
@@ -191,14 +191,14 @@ async function moodSearch(slug,btn){const req=++moodReq,catAt=cat;curMood={slug,
   let allItems=await fetchPages(catAt==='series'?Array.from({length:20},(_,i)=>i+1):catAt==='movie'?[1,2,3]:[1]);if(req!==moodReq)return;
   if(catAt==='series'&&allItems.filter(m=>allowed(m)&&typeOf(m)==='series').length<12){allItems.push(...await fetchPages(Array.from({length:20},(_,i)=>i+21)));if(req!==moodReq)return}
   const d={items:allItems};
-  const baseKey=m=>String(m.origin_name||m.name||m.slug).toLowerCase().replace(/\s*-?\s*(phần|season|part)\s*\d+.*$/i,'').trim();
+  const baseKey=m=>{const t=String(m.origin_name||m.name||m.slug).toLowerCase().replace(/^(the|a|an)\s+/,'').replace(/[^a-z0-9\u00c0-\u024f ]/g,' ').trim();const w=t.split(/\s+/).filter(Boolean);return w.length&&w[0].length>=4?w[0]:t};
   const seenB=new Set();let cand=(d.items||[]).filter(allowed).sort(byFame).filter(m=>{const k=baseKey(m);if(seenB.has(k))return false;seenB.add(k);return true});
   if(catAt==='movie'||catAt==='series')cand=cand.filter(m=>typeOf(m)===catAt).slice(0,36);else cand=cand.slice(0,36);
   const verified=await Promise.all(cand.map(async m=>{try{if(!detailCache.has(m.slug))detailCache.set(m.slug,await api('/phim/'+encodeURIComponent(m.slug)));const dd=detailCache.get(m.slug);const cats=((dd.movie||{}).category||[]).map(c=>c.slug);const ix=cats.indexOf(slug);const eps=(dd.episodes||[]).reduce((a,x)=>a+(x.server_data||[]).length,0);const ok=eps>0&&ix>=0&&!(slug==='kinh-di'&&cats.includes('co-trang'))&&(cats.slice(0,ix).every(c=>c==='phim-nhac')||(catAt==='series'&&typeOf(m)==='series'&&ix<=2));return ok?{m,ix}:null}catch(e){return null}}));
   let items=verified.filter(Boolean).sort((a,b)=>byFame(a.m,b.m)||a.ix-b.ix).map(x=>x.m);const famousMood=items.filter(m=>votes(m)>=100);if(famousMood.length>=8)items=famousMood;if(items.length<6)items=cand;
   if(catAt==='movie'||catAt==='series'){const typed=items.filter(m=>typeOf(m)===catAt);items=typed.length>=1?typed:cand.filter(m=>typeOf(m)===catAt)}
   items.forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
-  if(req!==moodReq)return;$('#moodRail').innerHTML=cards(items.slice(0,18))}catch(e){if(req===moodReq)$('#moodRail').innerHTML='<p class="state-note">Không tải được mục này.</p>'}}
+  if(req!==moodReq)return;const vis=new Set([...document.querySelectorAll('#rail .movie,#rail2 .movie')].map(b=>{const oc=b.getAttribute('onclick')||'';const mm=oc.match(/detail\('([^']+)'\)/);return mm?mm[1]:''}));const fresh=items.filter(m=>!vis.has(m.slug));$('#moodRail').innerHTML=cards((fresh.length>=8?fresh:items).slice(0,18))}catch(e){if(req===moodReq)$('#moodRail').innerHTML='<p class="state-note">Không tải được mục này.</p>'}}
 let libReq=0;const libPages={};
 async function loadLibrary(page){const pgNo=Math.max(1,page);const libCat=(cat==='movie'||cat==='series')?cat:'all';const cacheKey=libCat+':'+pgNo;libPage=pgNo;libPages[libCat]=pgNo;const req=++libReq;$('#libInfo').textContent='Đang tải trang '+pgNo+'…';
  const show=(items,totalPages,total)=>{if(req!==libReq)return;$('#discover').innerHTML=cards(items);$('#libInfo').textContent=`Trang ${pgNo} / ${totalPages.toLocaleString('vi-VN')} · ${total.toLocaleString('vi-VN')} phim`;$('#footNote').textContent=`Thư viện ${total.toLocaleString('vi-VN')} phim · cập nhật trực tiếp`;const lj=$('#libJump');if(lj&&document.activeElement!==lj)lj.value=pgNo;$('#libPrev').disabled=pgNo<=1;$('#libNext').disabled=pgNo>=totalPages};
