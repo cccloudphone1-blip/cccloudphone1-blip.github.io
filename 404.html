@@ -154,8 +154,20 @@ async function moodSearch(slug,btn){document.querySelectorAll('#moods button').f
   const items=(d.items||[]).filter(allowed).sort(byFame);
   items.forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
   $('#moodRail').innerHTML=cards(items.slice(0,18))}catch(e){$('#moodRail').innerHTML='<p class="state-note">Không tải được mục này.</p>'}}
-async function loadLibrary(page){libPage=Math.max(1,page);$('#libInfo').textContent='Đang tải trang '+libPage+'…';
- try{if(libCache.has(libPage)){const c=libCache.get(libPage);$('#discover').innerHTML=cards(c.items);libTotalPages=c.totalPages;libTotal=c.total;$('#libInfo').textContent=`Trang ${libPage} / ${libTotalPages.toLocaleString('vi-VN')} · ${libTotal.toLocaleString('vi-VN')} phim`;$('#libPrev').disabled=libPage<=1;$('#libNext').disabled=libPage>=libTotalPages;return}
+let libReq=0;
+async function loadLibrary(page){const pgNo=Math.max(1,page);libPage=pgNo;const req=++libReq;$('#libInfo').textContent='Đang tải trang '+pgNo+'…';
+ const show=(items,totalPages,total)=>{if(req!==libReq)return;$('#discover').innerHTML=cards(items);$('#libInfo').textContent=`Trang ${pgNo} / ${totalPages.toLocaleString('vi-VN')} · ${total.toLocaleString('vi-VN')} phim`;$('#footNote').textContent=`Thư viện ${total.toLocaleString('vi-VN')} phim · cập nhật trực tiếp`;$('#libPrev').disabled=pgNo<=1;$('#libNext').disabled=pgNo>=totalPages};
+ try{if(libCache.has(pgNo)){const c=libCache.get(pgNo);libTotalPages=c.totalPages;libTotal=c.total;show(c.items,c.totalPages,c.total);return}
+  const d=await api('/danh-sach/phim-moi-cap-nhat?page='+pgNo);const pg=d.pagination||{};if(d.pathImage)pathImage=d.pathImage;
+  const totalPages=pg.totalPages||pgNo,total=pg.totalItems||0;libTotalPages=totalPages;libTotal=total;
+  (d.items||[]).forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
+  const keyOf=m=>(m.tmdb&&m.tmdb.id)?typeOf(m)+':'+m.tmdb.id:'name:'+String(m.name||m.slug).toLowerCase().trim();
+  const seenLib=new Set([...libCache.entries()].filter(([k])=>k!==pgNo).flatMap(([,c])=>c.items.flatMap(m=>[m.slug,keyOf(m)])));
+  const libItems=(d.items||[]).filter(m=>allowed(m)&&!seenLib.has(m.slug)&&!seenLib.has(keyOf(m)));
+  libCache.set(pgNo,{items:libItems,totalPages,total});
+  show(libItems,totalPages,total);
+ }catch(e){if(req===libReq)$('#libInfo').textContent='Không tải được thư viện.'}}
+$('#libPrev').disabled=libPage<=1;$('#libNext').disabled=libPage>=libTotalPages;return}
   const d=await api('/danh-sach/phim-moi-cap-nhat?page='+libPage);const pg=d.pagination||{};if(d.pathImage)pathImage=d.pathImage;
   libTotalPages=pg.totalPages||libPage;libTotal=pg.totalItems||0;
   (d.items||[]).forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
