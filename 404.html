@@ -27,7 +27,7 @@ main{max-width:1600px;margin:auto}.section{margin-bottom:clamp(45px,7vw,100px)}.
 @media(max-width:700px){.modal .rail{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* QA fixes 2026-12-16 night */
-nav{background:#101116f5;box-shadow:0 10px 34px #000a;text-shadow:0 1px 8px #000c;transition:top .25s,padding .25s}
+nav{background:linear-gradient(115deg,rgba(17,22,30,.45),rgba(24,32,43,.28));backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);border:1px solid #ffffff38;box-shadow:inset 0 1px 2px #ffffff55,inset 0 -1px 2px #ffffff18,0 12px 40px #0006;transition:top .35s cubic-bezier(.2,1.2,.4,1),padding .35s,background .35s}
 nav.compact{top:8px;padding:3px 12px}nav.compact .brand small{display:none}
 .poster .noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;color:#cfd3dc;font-weight:600;line-height:1.35}
 .hero h1{line-height:1.12;padding-top:.1em;overflow:visible}
@@ -35,7 +35,7 @@ nav.compact{top:8px;padding:3px 12px}nav.compact .brand small{display:none}
 .dots{z-index:3}
 .dots button{width:26px;height:26px;border-radius:20px}
 .dots .on{width:42px}
-.rail{display:flex;overflow-x:auto;scrollbar-width:none}.rail::-webkit-scrollbar,.rankrail::-webkit-scrollbar,.continue-grid::-webkit-scrollbar{display:none}.rankrail,.continue-grid{scrollbar-width:none}
+.rail{display:flex;overflow-x:auto;scrollbar-width:none}.rail,.rankrail,.continue-grid{scrollbar-width:thin;scrollbar-color:#ffffff45 transparent;cursor:grab}.rail::-webkit-scrollbar,.rankrail::-webkit-scrollbar,.continue-grid::-webkit-scrollbar{height:6px}.rail::-webkit-scrollbar-thumb,.rankrail::-webkit-scrollbar-thumb,.continue-grid::-webkit-scrollbar-thumb{background:#ffffff40;border-radius:6px}.rail::-webkit-scrollbar-thumb:hover,.rankrail::-webkit-scrollbar-thumb:hover{background:#ffffff70}.rail::-webkit-scrollbar-track,.rankrail::-webkit-scrollbar-track,.continue-grid::-webkit-scrollbar-track{background:#ffffff10;border-radius:6px}.rankrail,.continue-grid{scrollbar-width:none}
 .rail .movie{flex:0 0 clamp(145px,15vw,190px)}
 .modal .rail{display:grid}
 .modal .rail .movie{flex:none;width:auto;min-width:0}
@@ -264,5 +264,5 @@ window.addEventListener('popstate',()=>{const p=location.pathname;let mm;
 window.addEventListener('scroll',()=>{document.querySelector('nav').classList.toggle('compact',scrollY>240)},{passive:true});
 init();
 </script>
-</body>
+<script>document.addEventListener('pointerdown',e=>{const r=e.target.closest('.rail,.rankrail,.continue-grid');if(!r)return;let x=e.clientX,l=r.scrollLeft,moved=false;const mv=ev=>{if(Math.abs(ev.clientX-x)>4)moved=true;r.scrollLeft=l-(ev.clientX-x)};const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(moved){const c=ev2=>{ev2.stopPropagation();ev2.preventDefault()};addEventListener('click',c,{capture:true,once:true})}};addEventListener('pointermove',mv);addEventListener('pointerup',up)});</script></body>
 </html>
