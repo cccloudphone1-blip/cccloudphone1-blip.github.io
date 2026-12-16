@@ -108,7 +108,7 @@ nav>.glass{background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff35;backdrop-fi
 (function(){
   var API='https://vsmov.com/api';
   function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-  function card(m){return '<a class="movie" href="/phim/'+encodeURIComponent(m.slug)+'" style="text-decoration:none;color:inherit"><img loading="lazy" src="'+esc(m.thumb_url||m.poster_url)+'" alt=""><strong>'+esc(m.name)+'</strong><small>'+esc(m.year||'')+' · '+esc(m.quality||'')+'</small></a>'}
+  function card(m){return '<a href="/phim/'+encodeURIComponent(m.slug)+'" style="display:block;text-decoration:none;color:inherit;min-width:0"><img loading="lazy" src="'+esc(m.thumb_url||m.poster_url)+'" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:14px;display:block"><strong style="display:block;margin-top:8px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(m.name)+'</strong><small style="opacity:.65">'+esc(m.year||'')+' · '+esc(m.quality||'')+'</small></a>'}
   var path=location.pathname;
   var dm=path.match(/^\/(?:phim|xem-phim)\/(.+)$/);
   if(dm){
@@ -135,7 +135,7 @@ nav>.glass{background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff35;backdrop-fi
   .then(function(pages){
     var items=[];pages.forEach(function(d){items=items.concat(d.items||[])});
     var html=items.map(card).join('');
-    ['discover','rail','rail2','atlasGrid'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML=html});
+    ['discover','rail','rail2','atlasGrid'].forEach(function(id){var el=document.getElementById(id);if(el){el.style.display='grid';el.style.gridTemplateColumns='repeat(auto-fill,minmax(150px,1fr))';el.style.gap='18px';el.innerHTML=html}});
     var st=document.getElementById('atlasStatus');if(st)st.textContent=items.length+' phim thật từ VSMov · tổng 22.580 phim';
   }).catch(function(){});
   var q=document.getElementById('q');
