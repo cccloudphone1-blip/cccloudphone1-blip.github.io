@@ -146,7 +146,7 @@ nav>.glass{background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff35;backdrop-fi
     var st=document.getElementById('atlasStatus');if(st)st.textContent=items.length+' phim thật từ VSMov · tổng 22.580 phim';
   }).catch(function(){});
   window.results=function(v){
-    var box=document.getElementById('searchResults')||document.querySelector('#overlay .results')||document.querySelector('.search-results');
+    var box=document.getElementById('results')||document.querySelector('#overlay .results')||document.querySelector('.search-results');
     if(!v||!v.trim())return;
     fetch(API+'/tim-kiem?keyword='+encodeURIComponent(v.trim())+'&limit=24').then(function(r){return r.json()}).then(function(d){
       var items=d.items||[];
