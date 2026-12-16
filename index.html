@@ -183,7 +183,7 @@ async function moodSearch(slug,btn){const req=++moodReq,catAt=cat;curMood={slug,
  $('#moodRail').innerHTML='<p class="state-note">Đang tải…</p>';
  try{const pages=catAt==='series'?[1,2,3,4,5,6,7,8,9,10]:catAt==='movie'?[1,2,3]:[1];const ds=await Promise.all(pages.map(pg=>api('/the-loai/'+encodeURIComponent(slug)+'?limit=100&page='+pg).catch(()=>({items:[]}))));const d={items:ds.flatMap(x=>x.items||[])};if(req!==moodReq)return;
   const baseKey=m=>String(m.origin_name||m.name||m.slug).toLowerCase().replace(/\s*-?\s*(phần|season|part)\s*\d+.*$/i,'').trim();
-  const seenB=new Set();let cand=(d.items||[]).filter(allowed).sort(byFame).filter(m=>{const k=baseKey(m);if(seenB.has(k))return false;seenB.add(k);return true}).slice(0,240);
+  const seenB=new Set();let cand=(d.items||[]).filter(allowed).sort(byFame).filter(m=>{const k=baseKey(m);if(seenB.has(k))return false;seenB.add(k);return true});
   if(catAt==='movie'||catAt==='series')cand=[...cand.filter(m=>typeOf(m)===catAt),...cand.filter(m=>typeOf(m)!==catAt)].slice(0,36);else cand=cand.slice(0,36);
   const verified=await Promise.all(cand.map(async m=>{try{if(!detailCache.has(m.slug))detailCache.set(m.slug,await api('/phim/'+encodeURIComponent(m.slug)));const dd=detailCache.get(m.slug);const cats=((dd.movie||{}).category||[]).map(c=>c.slug);const ix=cats.indexOf(slug);const eps=(dd.episodes||[]).reduce((a,x)=>a+(x.server_data||[]).length,0);const ok=eps>0&&ix>=0&&(cats.slice(0,ix).every(c=>c==='phim-nhac')||(catAt==='series'&&typeOf(m)==='series'&&ix<=2));return ok?m:null}catch(e){return null}}));
   let items=verified.filter(Boolean);if(items.length<6)items=cand;
