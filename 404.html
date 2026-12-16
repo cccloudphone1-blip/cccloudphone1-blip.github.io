@@ -100,7 +100,7 @@ function findMovie(slug){return movies.find(m=>m.slug===slug)||saved.find(m=>m.s
 function saveSlug(slug){const has=saved.some(m=>m.slug===slug);if(has)saved=saved.filter(m=>m.slug!==slug);
  else{const m=findMovie(slug);if(m)saved=[{name:m.name,origin_name:m.origin_name,slug:m.slug,year:m.year,type:m.type,tmdb:m.tmdb,poster_url:m.poster_url,thumb_url:m.thumb_url},...saved]}
  try{localStorage.cinemaSavedMovies=JSON.stringify(saved)}catch(e){}
- toast(has?'Đã bỏ khỏi danh sách':'Đã thêm vào danh sách');if(cat==='saved')setCat('saved',false)}
+ toast(has?'Đã bỏ khỏi danh sách':'Đã thêm vào danh sách');const sb=$('#saveBtn');if(sb)sb.textContent=has?'＋ Lưu phim':'✓ Đã lưu — bấm để bỏ';if(cat==='saved')setCat('saved',false)}
 function openModal(html){const o=$('#overlay'),md=$('#modal');o.hidden=false;md.innerHTML=html;
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&md.animate)md.animate([{transform:'translateY(24px) scale(.97)',opacity:0},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.18,.82,.22,1)'});
  md.scrollTop=0;}
@@ -115,7 +115,7 @@ async function detail(slug,push=true){openModal('<button class="glass close" onc
   const meta=[m.year,m.quality,m.lang,m.episode_current,...(m.category||[]).map(c=>c.name),...(m.country||[]).map(c=>c.name)].filter(Boolean).join(' · ');
   const related=[...pop,...recs].filter((x,i,a)=>x.slug!==slug&&typeOf(x)===typeOf(m)&&a.findIndex(y=>y.slug===x.slug)===i).sort(byFame).slice(0,5);
   openModal(`<button class="glass close" onclick="closeModal()">×</button><img class="detail-img" src="${esc(backdrop(m))}" alt=""><h2>${esc(m.name)}</h2><p>${esc(m.origin_name||'')}</p><p>${esc(meta)}</p><p>${esc(String(m.content||'').replace(/<[^>]+>/g,''))}</p>
-  <div class="actions">${eps?`<button class="primary" onclick="watch('${esc(slug)}')">▶ Xem phim</button>`:'<p>Phim chưa có tập phát.</p>'}<button class="glass" onclick="saveSlug('${esc(slug)}')">＋ Lưu / bỏ lưu</button></div>
+  <div class="actions">${eps?`<button class="primary" onclick="watch('${esc(slug)}')">▶ Xem phim</button>`:'<p>Phim chưa có tập phát.</p>'}<button class="glass" id="saveBtn" onclick="saveSlug('${esc(slug)}')">${saved.some(x=>x.slug===slug)?'✓ Đã lưu — bấm để bỏ':'＋ Lưu phim'}</button></div>
   ${related.length?`<h3>Có thể bạn cũng thích</h3><div class="rail">${cards(related)}</div>`:''}`);
  }catch(e){openModal('<button class="glass close" onclick="closeModal()">×</button><h2>Không tải được phim này</h2><p>Thử lại sau nhé.</p>')}}
 async function watch(slug,serverIdx,epIdx){openModal('<button class="glass close" onclick="closeModal()">×</button><p class="state-note">Đang chuẩn bị trình phát…</p>');
@@ -143,7 +143,7 @@ function searchOpen(){openModal('<button class="glass close" onclick="closeModal
   $('#results').innerHTML='<p class="state-note">Đang tìm…</p>';
   timer=setTimeout(async()=>{try{const d=await api('/tim-kiem?keyword='+encodeURIComponent(kw)+'&limit=24');
    (d.items||[]).forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
-   $('#results').innerHTML=[...(d.items||[])].sort(byFame).map(m=>`<button class="result" onclick="detail('${esc(m.slug)}')"><img loading="lazy" src="${esc(poster(m))}" alt="" onerror="this.style.visibility='hidden'"><span><strong>${esc(m.name)}</strong><br><small>${esc(m.year||'')} · ${typeOf(m)==='series'?'Phim bộ':'Phim lẻ'}${m.origin_name?' · '+esc(m.origin_name):''}</small></span></button>`).join('')||'<p class="state-note">Không tìm thấy phim.</p>';
+   const seenS=new Set();$('#results').innerHTML=[...(d.items||[])].sort(byFame).filter(m=>{const k=(m.tmdb&&m.tmdb.id)?typeOf(m)+':'+m.tmdb.id:m.slug;if(seenS.has(k))return false;seenS.add(k);return true}).map(m=>`<button class="result" onclick="detail('${esc(m.slug)}')"><img loading="lazy" src="${esc(poster(m))}" alt="" onerror="this.style.visibility='hidden'"><span><strong>${esc(m.name)}</strong><br><small>${esc(m.year||'')} · ${typeOf(m)==='series'?'Phim bộ':'Phim lẻ'}${m.origin_name?' · '+esc(m.origin_name):''}</small></span></button>`).join('')||'<p class="state-note">Không tìm thấy phim.</p>';
   }catch(e){$('#results').innerHTML='<p class="state-note">Tìm kiếm lỗi, thử lại nhé.</p>'}},350)});}
 async function moodSearch(slug,btn){document.querySelectorAll('#moods button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
  $('#moodRail').innerHTML='<p class="state-note">Đang tải…</p>';
