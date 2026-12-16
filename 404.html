@@ -71,7 +71,7 @@ nav{background:#101116d9;text-shadow:0 1px 8px #000c}
 const API='https://vsmov.com/api';
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let movies=[],recs=[],pop=[],cat='all',current=0,libPage=1,libTotalPages=1,libTotal=0,pathImage='',heroTimer=null;
+let movies=[],recs=[],pop=[],cat='all',current=0,libPage=1,libTotalPages=1,libTotal=0,pathImage='',heroTimer=null,currentWatch='';const libCache=new Map();
 const excluded=new Set();
 const imgUrl=u=>{u=typeof u==='string'?u:'';if(!u||/^https?:\/\//.test(u)||u.startsWith('data:'))return u;return pathImage?pathImage.replace(/\/?$/,'/')+u.replace(/^\//,''):u};
 function allowed(m){if(!m||excluded.has(m.slug))return false;const t=(m.name||'')+' '+(m.origin_name||'');if(/[\u0E00-\u0E7F]/.test(t))return false;if(/đam mỹ|bách hợp|\bbl\b/i.test(t))return false;const meta=[...(m.country||[]),...(m.category||[])].map(x=>((x&&x.slug)||'')+' '+((x&&x.name)||'')).join(' ');if(/thai-lan|thái lan|lgbt|đam mỹ|bách hợp/i.test(meta))return false;return true}
@@ -83,7 +83,7 @@ const votes=m=>Number((m.tmdb&&m.tmdb.vote_count)||0);
 const byFame=(a,b)=>votes(b)-votes(a);
 async function api(path){const r=await fetch(API+path);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),1800)}
-function cards(list){return list.map(m=>`<button class="movie" onclick="detail('${esc(m.slug)}')"><div class="poster"><img loading="lazy" src="${esc(poster(m))}" alt="${esc(m.name)}" onerror="this.style.display='none'"><span>${typeOf(m)==='movie'?'PHIM LẺ':'PHIM BỘ'}</span></div><b>${esc(m.name)}</b><small>${esc(m.year||'')} · ${esc(m.origin_name||'Cinema')}</small></button>`).join('')||'<p class="state-note">Chưa có phim trong danh sách.</p>'}
+function cards(list){return list.map(m=>`<button class="movie" onclick="detail('${esc(m.slug)}')"><div class="poster"><img loading="lazy" src="${esc(poster(m))}" alt="${esc(m.name)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src+(this.src.includes('?')?'&':'?')+'r=1'}else this.style.display='none'"><span>${typeOf(m)==='movie'?'PHIM LẺ':'PHIM BỘ'}</span></div><b>${esc(m.name)}</b><small>${esc(m.year||'')} · ${esc(m.origin_name||'Cinema')}</small></button>`).join('')||'<p class="state-note">Chưa có phim trong danh sách.</p>'}
 function hero(i,manual){const list=(pop.length?pop:recs).slice(0,4);if(!list.length)return;current=((i%list.length)+list.length)%list.length;const m=list[current];if(manual){clearInterval(heroTimer);heroTimer=setInterval(()=>{if($('#overlay').hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)hero(current+1)},10000)}
  $('.back').style.backgroundImage=`url("${backdrop(m)}")`;
  $('.hero-content').innerHTML=`<div class="eyebrow">${typeOf(m)==='series'?'PHIM BỘ NỔI BẬT':'PHIM LẺ NỔI BẬT'} · ${esc(m.year||'')}</div><h1>${esc(m.name)}</h1><p>${esc(m.origin_name||'')}</p><div class="actions"><button class="primary" onclick="watch('${esc(m.slug)}')">▶ Xem ngay</button><button class="glass" onclick="detail('${esc(m.slug)}')">Chi tiết</button><button class="glass" onclick="saveSlug('${esc(m.slug)}')">＋ Danh sách</button></div>`;
@@ -93,6 +93,7 @@ function setCat(c,scroll=true){cat=c;const b=document.querySelector(`[data-cat="
  $('#railTitle').textContent={all:'Mới cập nhật',movie:'Phim lẻ mới cập nhật',series:'Phim bộ mới cập nhật',saved:'Danh sách của bạn'}[c];
  const list=c==='all'?recs:c==='saved'?saved:recs.filter(m=>typeOf(m)===c);
  $('#rail').innerHTML=cards(list.slice(0,18));
+ const pool2=(pop.length?pop.slice(4):recs.slice(18));$('#rail2').innerHTML=cards((c==='movie'||c==='series'?pool2.filter(m=>typeOf(m)===c):pool2).slice(0,18));
  if(scroll)$('#railTitle').scrollIntoView({behavior:'smooth',block:'center'});}
 function moveDrop(b){if(!b)return;const drop=$('.drop');drop.style.width=Math.max(1,b.offsetWidth-2)+'px';drop.style.transform=`translateX(${b.offsetLeft+1}px)`}
 document.querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click',()=>setCat(b.dataset.cat)));
@@ -105,7 +106,7 @@ function saveSlug(slug){const has=saved.some(m=>m.slug===slug);if(has)saved=save
 function openModal(html){const o=$('#overlay'),md=$('#modal');o.hidden=false;md.innerHTML=html;
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&md.animate)md.animate([{transform:'translateY(24px) scale(.97)',opacity:0},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.18,.82,.22,1)'});
  md.scrollTop=0;}
-function closeModal(){$('#overlay').hidden=true;$('#modal').innerHTML='';if(location.pathname!=='/')history.pushState(null,'','/')}
+function closeModal(){$('#overlay').hidden=true;$('#modal').innerHTML='';currentWatch='';renderContinue();if(location.pathname!=='/')history.pushState(null,'','/')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#overlay').hidden)closeModal();
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchOpen()}});
 async function detail(slug,push=true){openModal('<button class="glass close" onclick="closeModal()">×</button><p class="state-note">Đang tải thông tin phim…</p>');
@@ -119,7 +120,7 @@ async function detail(slug,push=true){openModal('<button class="glass close" onc
   <div class="actions">${eps?`<button class="primary" onclick="watch('${esc(slug)}')">▶ Xem phim</button>`:'<p>Phim chưa có tập phát.</p>'}<button class="glass" id="saveBtn" onclick="saveSlug('${esc(slug)}')">${saved.some(x=>x.slug===slug)?'✓ Đã lưu — bấm để bỏ':'＋ Lưu phim'}</button></div>
   ${related.length?`<h3>Có thể bạn cũng thích</h3><div class="rail">${cards(related)}</div>`:''}`);
  }catch(e){openModal('<button class="glass close" onclick="closeModal()">×</button><h2>Không tải được phim này</h2><p>Thử lại sau nhé.</p>')}}
-async function watch(slug,serverIdx,epIdx){openModal('<button class="glass close" onclick="closeModal()">×</button><p class="state-note">Đang chuẩn bị trình phát…</p>');
+async function watch(slug,serverIdx,epIdx){const wk=slug+'|'+(serverIdx??'')+'|'+(epIdx??'');if(!$('#overlay').hidden&&currentWatch&&serverIdx!=null&&currentWatch===slug+'|'+serverIdx+'|'+epIdx)return;openModal('<button class="glass close" onclick="closeModal()">×</button><p class="state-note">Đang chuẩn bị trình phát…</p>');
  history.pushState(null,'','/xem-phim/'+encodeURIComponent(slug));
  try{const d=await api('/phim/'+encodeURIComponent(slug));const m=d.movie,servers=d.episodes||[];
   if(!m||!servers.length)throw new Error('no source');
@@ -128,7 +129,7 @@ async function watch(slug,serverIdx,epIdx){openModal('<button class="glass close
   let si=Math.min(serverIdx??savedPos.server??0,servers.length-1);
   let ei=epIdx??savedPos.ep??0;
   const render=()=>{const eps=servers[si].server_data||[];if(ei>=eps.length)ei=0;const ep=eps[ei];
-   progress[slug]={server:si,ep:ei,time:0,name:m.name,slug,poster_url:m.poster_url,thumb_url:m.thumb_url,year:m.year,type:m.type};
+   progress[slug]={server:si,ep:ei,time:0,ts:Date.now(),name:m.name,slug,poster_url:m.poster_url,thumb_url:m.thumb_url,year:m.year,type:m.type};currentWatch=slug+'|'+si+'|'+ei;renderContinue();
    try{localStorage.cinema_progress=JSON.stringify(progress)}catch(e){}
    openModal(`<button class="glass close" onclick="closeModal()">×</button><div class="eyebrow">ĐANG XEM</div><h2>${esc(m.name)}</h2>
    <iframe class="player-frame" src="${esc(ep.link_embed)}" allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="no-referrer" title="${esc(m.name)}"></iframe>
@@ -153,10 +154,14 @@ async function moodSearch(slug,btn){document.querySelectorAll('#moods button').f
   items.forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
   $('#moodRail').innerHTML=cards(items.slice(0,18))}catch(e){$('#moodRail').innerHTML='<p class="state-note">Không tải được mục này.</p>'}}
 async function loadLibrary(page){libPage=Math.max(1,page);$('#libInfo').textContent='Đang tải trang '+libPage+'…';
- try{const d=await api('/danh-sach/phim-moi-cap-nhat?page='+libPage);const pg=d.pagination||{};if(d.pathImage)pathImage=d.pathImage;
+ try{if(libCache.has(libPage)){const c=libCache.get(libPage);$('#discover').innerHTML=cards(c.items);libTotalPages=c.totalPages;libTotal=c.total;$('#libInfo').textContent=`Trang ${libPage} / ${libTotalPages.toLocaleString('vi-VN')} · ${libTotal.toLocaleString('vi-VN')} phim`;$('#libPrev').disabled=libPage<=1;$('#libNext').disabled=libPage>=libTotalPages;return}
+  const d=await api('/danh-sach/phim-moi-cap-nhat?page='+libPage);const pg=d.pagination||{};if(d.pathImage)pathImage=d.pathImage;
   libTotalPages=pg.totalPages||libPage;libTotal=pg.totalItems||0;
   (d.items||[]).forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
-  $('#discover').innerHTML=cards((d.items||[]).filter(allowed));
+  const seenLib=new Set([...libCache.values()].flatMap(c=>c.items.map(m=>m.slug)));
+  const libItems=(d.items||[]).filter(m=>allowed(m)&&!seenLib.has(m.slug));
+  libCache.set(libPage,{items:libItems,totalPages:libTotalPages,total:libTotal});
+  $('#discover').innerHTML=cards(libItems);
   $('#libInfo').textContent=`Trang ${libPage} / ${libTotalPages.toLocaleString('vi-VN')} · ${libTotal.toLocaleString('vi-VN')} phim`;
   $('#footNote').textContent=`Thư viện ${libTotal.toLocaleString('vi-VN')} phim · cập nhật trực tiếp`;
   $('#libPrev').disabled=libPage<=1;$('#libNext').disabled=libPage>=libTotalPages;
@@ -164,7 +169,7 @@ async function loadLibrary(page){libPage=Math.max(1,page);$('#libInfo').textCont
 $('#libPrev').onclick=()=>loadLibrary(libPage-1);
 $('#libNext').onclick=()=>loadLibrary(libPage+1);
 function renderContinue(){let progress={};try{progress=JSON.parse(localStorage.cinema_progress||'{}')}catch(e){}
- const items=Object.values(progress).filter(x=>x&&x.slug&&x.name).slice(-6).reverse();
+ const items=Object.values(progress).filter(x=>x&&x.slug&&x.name).sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,6);
  if(!items.length)return;$('#continueSection').hidden=false;
  $('#continueGrid').innerHTML=items.map(x=>`<button class="continue-card" onclick="watch('${esc(x.slug)}')"><img loading="lazy" src="${esc(x.poster_url||x.thumb_url||'')}" alt=""><strong>${esc(x.name)}</strong><small>${x.ep!=null?'Tập '+(Number(x.ep)+1):'Tiếp tục xem'}</small></button>`).join('')}
 async function excludedList(path){const out=[];for(let pg=1;pg<=6;pg++){try{const d=await api(path+'?limit=100&page='+pg);out.push(...(d.items||[]));const tp=(d.pagination&&d.pagination.totalPages)||pg;if(pg>=tp)break}catch(e){break}}return{items:out}}
