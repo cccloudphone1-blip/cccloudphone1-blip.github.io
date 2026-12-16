@@ -60,7 +60,7 @@
     var video = wrap.querySelector('video');
     var subLayer = wrap.querySelector('.subtitle-layer');
     var noticeEl = wrap.querySelector('.player-notice');
-    var hls = null, cues = [], offset = 0, destroyed = false;
+    var hls = null, cues = [], offset = 0, destroyed = false, segUrls = [], segDur = 6;
     var stallSec = 0, lastTime = 0, fatalRetries = 0, subSeq = 0;
 
     function notice(msg) { noticeEl.textContent = msg || ''; if (hooks.onNotice) hooks.onNotice(msg); }
@@ -95,6 +95,13 @@
     video.addEventListener('seeking', function () {
       notice('Đang tải đoạn phim…');
       if (hls) hls.startLoad(video.currentTime);
+      /* Tai song song doan dich + 2 doan ke tiep vao cache trinh duyet:
+         mot ket noi bi gioi han toc do, ba ket noi nhanh hon khi tua xa. */
+      var idx = Math.floor(video.currentTime / segDur);
+      for (var k = 0; k < 3; k++) {
+        var u = segUrls[idx + k];
+        if (u) fetch(u, { credentials: 'omit' }).then(function (r) { return r.blob(); }).catch(function () {});
+      }
     });
     video.addEventListener('playing', function () { if (noticeEl.textContent) notice(''); });
     video.addEventListener('ended', function () { if (hooks.onEnded) hooks.onEnded(); });
@@ -130,6 +137,12 @@
             } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
             else notice('Không phát được luồng này, thử máy chủ khác nhé.');
           });
+          fetch(url).then(function (r) { return r.text(); }).then(function (txt) {
+            segUrls = txt.split(/\n/).filter(function (l) { return /^https?:/.test(l.trim()); })
+              .map(function (l) { return l.trim(); });
+            var td = txt.match(/#EXT-X-TARGETDURATION:(\d+)/);
+            if (td) segDur = +td[1];
+          }).catch(function () {});
           hls.loadSource(url); hls.attachMedia(video);
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
           video.src = url; video.addEventListener('loadedmetadata', seek, { once: true });
