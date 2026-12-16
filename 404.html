@@ -84,7 +84,7 @@ const byFame=(a,b)=>votes(b)-votes(a);
 async function api(path){const r=await fetch(API+path);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),1800)}
 function cards(list){return list.map(m=>`<button class="movie" onclick="detail('${esc(m.slug)}')"><div class="poster"><img loading="lazy" src="${esc(poster(m))}" alt="${esc(m.name)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src+(this.src.includes('?')?'&':'?')+'r=1'}else this.style.display='none'"><span>${typeOf(m)==='movie'?'PHIM LẺ':'PHIM BỘ'}</span></div><b>${esc(m.name)}</b><small>${esc(m.year||'')} · ${esc(m.origin_name||'Cinema')}</small></button>`).join('')||'<p class="state-note">Chưa có phim trong danh sách.</p>'}
-function hero(i,manual){const list=(pop.length?pop:recs).slice(0,4);if(!list.length)return;current=((i%list.length)+list.length)%list.length;const m=list[current];if(manual){clearInterval(heroTimer);heroTimer=setInterval(()=>{if($('#overlay').hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)hero(current+1)},10000)}
+function hero(i,manual){const base=pop.length?pop:recs;const typed=(cat==='movie'||cat==='series')?base.filter(m=>typeOf(m)===cat):base;const list=(typed.length?typed:base).slice(0,4);if(!list.length)return;current=((i%list.length)+list.length)%list.length;const m=list[current];if(manual){clearInterval(heroTimer);heroTimer=setInterval(()=>{if($('#overlay').hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)hero(current+1)},10000)}
  $('.back').style.backgroundImage=`url("${backdrop(m)}")`;
  $('.hero-content').innerHTML=`<div class="eyebrow">${typeOf(m)==='series'?'PHIM BỘ NỔI BẬT':'PHIM LẺ NỔI BẬT'} · ${esc(m.year||'')}</div><h1>${esc(m.name)}</h1><p>${esc(m.origin_name||'')}</p><div class="actions"><button class="primary" onclick="watch('${esc(m.slug)}')">▶ Xem ngay</button><button class="glass" onclick="detail('${esc(m.slug)}')">Chi tiết</button><button class="glass" onclick="saveSlug('${esc(m.slug)}')">＋ Danh sách</button></div>`;
  $('.dots').innerHTML=list.map((_,n)=>`<button class="${n===current?'on':''}" aria-label="Phim nổi bật ${n+1}" onclick="hero(${n},true)"></button>`).join('');}
@@ -93,7 +93,8 @@ function setCat(c,scroll=true){cat=c;const b=document.querySelector(`[data-cat="
  $('#railTitle').textContent={all:'Mới cập nhật',movie:'Phim lẻ mới cập nhật',series:'Phim bộ mới cập nhật',saved:'Danh sách của bạn'}[c];
  const list=c==='all'?recs:c==='saved'?saved:recs.filter(m=>typeOf(m)===c);
  $('#rail').innerHTML=cards(list.slice(0,18));
- const pool2=(pop.length?pop.slice(4):recs.slice(18));$('#rail2').innerHTML=cards((c==='movie'||c==='series'?pool2.filter(m=>typeOf(m)===c):pool2).slice(0,18));
+ const seen2=new Set();const pool2=[...(pop.length?pop.slice(4):[]),...recs].filter(m=>!seen2.has(m.slug)&&seen2.add(m.slug));$('#rail2').innerHTML=cards((c==='movie'||c==='series'?pool2.filter(m=>typeOf(m)===c):pool2).slice(0,18));
+ if(c==='movie'||c==='series')hero(0);
  if(scroll)$('#railTitle').scrollIntoView({behavior:'smooth',block:'center'});}
 function moveDrop(b){if(!b)return;const drop=$('.drop');drop.style.width=Math.max(1,b.offsetWidth-2)+'px';drop.style.transform=`translateX(${b.offsetLeft+1}px)`}
 document.querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click',()=>setCat(b.dataset.cat)));
