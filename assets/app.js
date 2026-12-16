@@ -83,7 +83,22 @@
   /* link_embed https://vN.streamvsmov.com/video/<id>
      -> master https://vN.streamvsmov.com/stream/<id>/master.m3u8
      rồi đọc trang embed qua Worker để lấy signedMasterUrl (nếu bật) + phụ đề. */
+  var resolveCache = {};
+  function warmNode(embedUrl) { /* bat chuoc vsmov: preload embed + preconnect node tu trang chi tiet */
+    var m = String(embedUrl || '').match(/^(https:\/\/v\d+\.streamvsmov\.com)/);
+    if (!m || document.querySelector('link[data-warm="' + m[1] + '"]')) return;
+    var l = document.createElement('link');
+    l.rel = 'preconnect'; l.href = m[1]; l.crossOrigin = 'anonymous';
+    l.setAttribute('data-warm', m[1]); document.head.appendChild(l);
+  }
   function resolveVsmov(embedUrl, timeoutMs) {
+    if (resolveCache[embedUrl]) return resolveCache[embedUrl];
+    var promise = resolveVsmovInner(embedUrl, timeoutMs);
+    resolveCache[embedUrl] = promise;
+    promise.then(function (r) { if (r.failed) delete resolveCache[embedUrl]; });
+    return promise;
+  }
+  function resolveVsmovInner(embedUrl, timeoutMs) {
     var m = String(embedUrl || '').match(/^(https:\/\/(v\d+\.streamvsmov\.com))\/video\/([a-zA-Z0-9-]+)/);
     if (!m) return Promise.resolve({ url: '', subtitles: [], failed: true, reason: 'Link nguồn không hợp lệ' });
     var host = m[1], master = host + '/stream/' + m[3] + '/master.m3u8';
@@ -191,6 +206,8 @@
         (m.category || []).map(function (c) { return c.name; }).join(', '),
         (m.country || []).map(function (c) { return c.name; }).join(', ')]
         .filter(Boolean).map(function (x) { return '<span class="badge">' + esc(x) + '</span>'; }).join('');
+      var firstEp = ((d.episodes || [])[0] || {}).server_data && d.episodes[0].server_data[0];
+      if (firstEp) { warmNode(firstEp.link_embed); resolveVsmov(firstEp.link_embed); }
       app.innerHTML = '<section class="detail">'
         + '<img class="detail-poster" src="' + esc(m.poster_url || m.thumb_url || '') + '" alt="">'
         + '<div><h1>' + esc(m.name) + '</h1><p class="origin">' + esc(m.origin_name || '') + '</p>'
