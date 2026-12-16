@@ -52,6 +52,8 @@ nav{background:#101116d9;text-shadow:0 1px 8px #000c}
 .modal .movie b{font-size:12px;overflow-wrap:break-word}
 .modal .poster{height:0;padding-top:150%}
 .modal .rail .movie{align-self:start}
+.modal .rail{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:700px){.modal .rail{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -136,12 +138,12 @@ async function detail(slug,push=true){openModal('<button class="glass close" onc
   let related=[];
   const catSlugs=(m.category||[]).map(c=>c.slug).filter(c=>c&&c!=='lgbt'&&c!=='phim-nhac').slice(0,2);
   for(const cs of catSlugs){try{const rd=await api('/the-loai/'+encodeURIComponent(cs)+'?limit=100');related.push(...(rd.items||[]))}catch(e){}}
-  const relCount={};related.forEach(x=>relCount[x.slug]=(relCount[x.slug]||0)+1);related=related.filter((x,i,a)=>x.slug!==slug&&allowed(x)&&typeOf(x)===typeOf(m)&&a.findIndex(y=>y.slug===x.slug)===i).sort((a,b)=>(relCount[b.slug]-relCount[a.slug])||byFame(a,b)).slice(0,6);
+  const relCount={};related.forEach(x=>relCount[x.slug]=(relCount[x.slug]||0)+1);related=related.filter((x,i,a)=>x.slug!==slug&&allowed(x)&&typeOf(x)===typeOf(m)&&a.findIndex(y=>y.slug===x.slug)===i).sort((a,b)=>(relCount[b.slug]-relCount[a.slug])||byFame(a,b));
   const relCand=related.slice(0,36);
   const relVerified=(await Promise.all(relCand.map(async x=>{try{if(!detailCache.has(x.slug))detailCache.set(x.slug,await api('/phim/'+encodeURIComponent(x.slug)));const dd=detailCache.get(x.slug);const cats=((dd.movie||{}).category||[]).map(c=>c.slug);const eps2=(dd.episodes||[]).reduce((a,y)=>a+(y.server_data||[]).length,0);return eps2>0&&cats[0]===catSlugs[0]?x:null}catch(e){return null}}))).filter(Boolean);
   if(relVerified.length>=1)related=relVerified.slice(0,6);
   related.forEach(x=>{if(!findMovie(x.slug))movies.push(x)});
-  if(related.length<3)related=[...related,...pop,...recs].filter((x,i,a)=>x.slug!==slug&&typeOf(x)===typeOf(m)&&a.findIndex(y=>y.slug===x.slug)===i).sort(byFame).slice(0,6);
+  if(related.length<1)related=[...related,...pop,...recs].filter((x,i,a)=>x.slug!==slug&&typeOf(x)===typeOf(m)&&a.findIndex(y=>y.slug===x.slug)===i).sort(byFame).slice(0,6);
   openModal(`<button class="glass close" onclick="closeModal()">×</button><img class="detail-img" src="${esc(backdrop(m))}" alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${esc(poster(m))}'}else this.style.display='none'"><h2>${esc(m.name)}</h2><p>${esc(m.origin_name||'')}</p><p>${esc(meta)}</p><p>${esc(String(m.content||'').replace(/<[^>]+>/g,''))}</p>
   <div class="actions">${eps?`<button class="primary" onclick="watch('${esc(slug)}')">▶ Xem phim</button>`:'<p>Phim chưa có tập phát.</p>'}<button class="glass" id="saveBtn" onclick="saveSlug('${esc(slug)}')">${saved.some(x=>x.slug===slug)?'✓ Đã lưu — bấm để bỏ':'＋ Lưu phim'}</button></div>
   ${related.length?`<h3>Có thể bạn cũng thích</h3><div class="rail">${cards(related)}</div>`:''}`);
