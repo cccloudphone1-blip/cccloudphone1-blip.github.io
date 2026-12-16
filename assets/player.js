@@ -11,6 +11,7 @@
     enableWorker: true,
     startFragPrefetch: true,
     testBandwidth: true,
+    progressive: false,
     lowLatencyMode: false,
     maxBufferLength: 30,
     maxMaxBufferLength: 60,
