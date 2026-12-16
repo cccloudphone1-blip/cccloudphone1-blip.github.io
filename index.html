@@ -136,6 +136,13 @@ nav>.glass{background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff35;backdrop-fi
     var items=[];pages.forEach(function(d){items=items.concat(d.items||[])});
     var html=items.map(card).join('');
     ['discover','rail','rail2','atlasGrid'].forEach(function(id){var el=document.getElementById(id);if(el){el.style.display='grid';el.style.gridTemplateColumns='repeat(auto-fill,minmax(150px,1fr))';el.style.gap='18px';el.innerHTML=html}});
+    document.querySelectorAll('.rail,.discover-grid,.aurora-grid,.continue-grid,.atlas-grid,.living-grid').forEach(function(el,i){
+      el.style.display='grid';el.style.gridTemplateColumns='repeat(auto-fill,minmax(150px,1fr))';el.style.gap='18px';
+      el.innerHTML=items.slice(i*6,i*6+18).map(card).join('');
+    });
+    var hero=document.querySelector('.hero');
+    if(hero&&items[0]){var hi=hero.querySelector('img');if(hi)hi.src=items[0].poster_url||items[0].thumb_url;
+      var ht=hero.querySelector('h1');if(ht)ht.textContent=items[0].name;}
     var st=document.getElementById('atlasStatus');if(st)st.textContent=items.length+' phim thật từ VSMov · tổng 22.580 phim';
   }).catch(function(){});
   var q=document.getElementById('q');
