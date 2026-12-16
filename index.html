@@ -25,12 +25,29 @@ main{max-width:1600px;margin:auto}.section{margin-bottom:clamp(45px,7vw,100px)}.
 .result{width:100%;text-align:left}
 .modal .rail{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:700px){.modal .rail{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* QA fixes 2026-12-16 night */
+.hero h1{line-height:1.12;padding-top:.1em;overflow:visible}
+.hero-content{padding-top:10px}
+.dots{z-index:3}
+.dots button{width:26px;height:26px;border-radius:20px}
+.dots .on{width:42px}
+.rail{display:flex;overflow-x:auto}
+.rail .movie{flex:0 0 clamp(145px,15vw,190px)}
+.modal .rail{display:grid}
+.modal .rail .movie{flex:none;width:auto;min-width:0}
+.movie b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em;line-height:1.3}
+.movie small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.result{display:flex;gap:14px;align-items:center}
+.result img{width:46px;height:69px;object-fit:cover;border-radius:8px;background:#252832;flex:0 0 auto}
+.close{font-size:20px;line-height:1;padding:10px 16px}
+@media(max-width:700px){.rail .movie{flex-basis:40%}}
 </style>
 </head>
 <body>
 <nav><div class="brand">h0syh0aπg<small>CINEMA</small></div>
 <div class="tabs" role="group" aria-label="Danh mục phim"><div class="drop"></div><button data-cat="all">Khám phá</button><button data-cat="movie">Phim lẻ</button><button data-cat="series">Phim bộ</button><button data-cat="saved">Danh sách</button></div>
-<button class="glass" onclick="searchOpen()">⌕ Tìm kiếm</button></nav>
+<button class="glass" onclick="searchOpen()">Tìm kiếm</button></nav>
 <header class="hero"><div class="back"></div><div class="shade"></div><div class="hero-content"><p class="state-note">Đang tải phim mới nhất…</p></div><div class="dots"></div></header>
 <main>
 <section class="section"><div class="eyebrow">THE SELECTION / 01</div><h2 id="railTitle">Mới cập nhật</h2><div class="rail" id="rail"></div></section>
@@ -53,22 +70,25 @@ main{max-width:1600px;margin:auto}.section{margin-bottom:clamp(45px,7vw,100px)}.
 const API='https://vsmov.com/api';
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let movies=[],cat='all',current=0,libPage=1,libTotalPages=1,libTotal=0;
+let movies=[],recs=[],cat='all',current=0,libPage=1,libTotalPages=1,libTotal=0,pathImage='',heroTimer=null;
+const excluded=new Set();
+const imgUrl=u=>{u=String(u||'');if(!u||/^https?:\/\//.test(u)||u.startsWith('data:'))return u;return pathImage?pathImage.replace(/\/?$/,'/')+u.replace(/^\//,''):u};
+function allowed(m){if(!m||excluded.has(m.slug))return false;const t=(m.name||'')+' '+(m.origin_name||'');if(/[\u0E00-\u0E7F]/.test(t))return false;if(/đam mỹ|bách hợp|\bbl\b/i.test(t))return false;const meta=[...(m.country||[]),...(m.category||[])].map(x=>((x&&x.slug)||'')+' '+((x&&x.name)||'')).join(' ');if(/thai-lan|thái lan|lgbt|đam mỹ|bách hợp/i.test(meta))return false;return true}
 let saved=[];try{saved=JSON.parse(localStorage.cinemaSavedMovies||'[]')}catch(e){saved=[]}
 const typeOf=m=>((m.tmdb&&m.tmdb.type)==='tv'||m.type==='series')?'series':'movie';
-const poster=m=>m.thumb_url||m.poster_url||'';
-const backdrop=m=>m.poster_url||m.thumb_url||'';
+const poster=m=>imgUrl(m.thumb_url||m.poster_url||'');
+const backdrop=m=>imgUrl(m.poster_url||m.thumb_url||'');
 async function api(path){const r=await fetch(API+path);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),1800)}
 function cards(list){return list.map(m=>`<button class="movie" onclick="detail('${esc(m.slug)}')"><div class="poster"><img loading="lazy" src="${esc(poster(m))}" alt="${esc(m.name)}" onerror="this.style.display='none'"><span>${typeOf(m)==='movie'?'PHIM LẺ':'PHIM BỘ'}</span></div><b>${esc(m.name)}</b><small>${esc(m.year||'')} · ${esc(m.origin_name||'Cinema')}</small></button>`).join('')||'<p class="state-note">Chưa có phim trong danh sách.</p>'}
-function hero(i){if(!movies.length)return;current=((i%movies.length)+movies.length)%Math.min(4,movies.length);const m=movies[current];
+function hero(i,manual){const list=recs.slice(0,4);if(!list.length)return;current=((i%list.length)+list.length)%list.length;const m=list[current];if(manual){clearInterval(heroTimer);heroTimer=setInterval(()=>{if($('#overlay').hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)hero(current+1)},10000)}
  $('.back').style.backgroundImage=`url("${backdrop(m)}")`;
  $('.hero-content').innerHTML=`<div class="eyebrow">${typeOf(m)==='series'?'PHIM BỘ MỚI CẬP NHẬT':'PHIM LẺ MỚI CẬP NHẬT'} · ${esc(m.year||'')}</div><h1>${esc(m.name)}</h1><p>${esc(m.origin_name||'')}</p><div class="actions"><button class="primary" onclick="watch('${esc(m.slug)}')">▶ Xem ngay</button><button class="glass" onclick="detail('${esc(m.slug)}')">Chi tiết</button><button class="glass" onclick="saveSlug('${esc(m.slug)}')">＋ Danh sách</button></div>`;
- $('.dots').innerHTML=[0,1,2,3].map(n=>`<button class="${n===current?'on':''}" aria-label="Phim nổi bật ${n+1}" onclick="hero(${n})"></button>`).join('');}
+ $('.dots').innerHTML=list.map((_,n)=>`<button class="${n===current?'on':''}" aria-label="Phim nổi bật ${n+1}" onclick="hero(${n},true)"></button>`).join('');}
 function setCat(c,scroll=true){cat=c;const b=document.querySelector(`[data-cat="${c}"]`);document.querySelectorAll('[data-cat]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
  moveDrop(b);
  $('#railTitle').textContent={all:'Mới cập nhật',movie:'Phim lẻ mới cập nhật',series:'Phim bộ mới cập nhật',saved:'Danh sách của bạn'}[c];
- const list=c==='all'?movies:c==='saved'?saved:movies.filter(m=>typeOf(m)===c);
+ const list=c==='all'?recs:c==='saved'?saved:recs.filter(m=>typeOf(m)===c);
  $('#rail').innerHTML=cards(list.slice(0,18));
  if(scroll)$('#railTitle').scrollIntoView({behavior:'smooth',block:'center'});}
 function moveDrop(b){if(!b)return;const drop=$('.drop');drop.style.width=Math.max(1,b.offsetWidth-2)+'px';drop.style.transform=`translateX(${b.offsetLeft+1}px)`}
@@ -85,18 +105,18 @@ function openModal(html){const o=$('#overlay'),md=$('#modal');o.hidden=false;md.
 function closeModal(){$('#overlay').hidden=true;$('#modal').innerHTML='';if(location.pathname!=='/')history.pushState(null,'','/')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#overlay').hidden)closeModal();
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchOpen()}});
-async function detail(slug,push=true){openModal('<button class="glass close" onclick="closeModal()">✕</button><p class="state-note">Đang tải thông tin phim…</p>');
+async function detail(slug,push=true){openModal('<button class="glass close" onclick="closeModal()">×</button><p class="state-note">Đang tải thông tin phim…</p>');
  if(push)history.pushState(null,'','/phim/'+encodeURIComponent(slug));
  try{const d=await api('/phim/'+encodeURIComponent(slug));const m=d.movie;if(!m)throw new Error('empty');
   if(!findMovie(slug))movies.push(m);
   const eps=(d.episodes||[]).reduce((a,s)=>a+(s.server_data||[]).length,0);
   const meta=[m.year,m.quality,m.lang,m.episode_current,...(m.category||[]).map(c=>c.name),...(m.country||[]).map(c=>c.name)].filter(Boolean).join(' · ');
-  const related=movies.filter(x=>x.slug!==slug&&typeOf(x)===typeOf(m)).slice(0,5);
-  openModal(`<button class="glass close" onclick="closeModal()">✕</button><img class="detail-img" src="${esc(backdrop(m))}" alt=""><h2>${esc(m.name)}</h2><p>${esc(m.origin_name||'')}</p><p>${esc(meta)}</p><p>${esc(String(m.content||'').replace(/<[^>]+>/g,''))}</p>
+  const related=recs.filter(x=>x.slug!==slug&&typeOf(x)===typeOf(m)).slice(0,5);
+  openModal(`<button class="glass close" onclick="closeModal()">×</button><img class="detail-img" src="${esc(backdrop(m))}" alt=""><h2>${esc(m.name)}</h2><p>${esc(m.origin_name||'')}</p><p>${esc(meta)}</p><p>${esc(String(m.content||'').replace(/<[^>]+>/g,''))}</p>
   <div class="actions">${eps?`<button class="primary" onclick="watch('${esc(slug)}')">▶ Xem phim</button>`:'<p>Phim chưa có tập phát.</p>'}<button class="glass" onclick="saveSlug('${esc(slug)}')">＋ Lưu / bỏ lưu</button></div>
   ${related.length?`<h3>Có thể bạn cũng thích</h3><div class="rail">${cards(related)}</div>`:''}`);
- }catch(e){openModal('<button class="glass close" onclick="closeModal()">✕</button><h2>Không tải được phim này</h2><p>Thử lại sau nhé.</p>')}}
-async function watch(slug,serverIdx,epIdx){openModal('<button class="glass close" onclick="closeModal()">✕</button><p class="state-note">Đang chuẩn bị trình phát…</p>');
+ }catch(e){openModal('<button class="glass close" onclick="closeModal()">×</button><h2>Không tải được phim này</h2><p>Thử lại sau nhé.</p>')}}
+async function watch(slug,serverIdx,epIdx){openModal('<button class="glass close" onclick="closeModal()">×</button><p class="state-note">Đang chuẩn bị trình phát…</p>');
  history.pushState(null,'','/xem-phim/'+encodeURIComponent(slug));
  try{const d=await api('/phim/'+encodeURIComponent(slug));const m=d.movie,servers=d.episodes||[];
   if(!m||!servers.length)throw new Error('no source');
@@ -107,29 +127,30 @@ async function watch(slug,serverIdx,epIdx){openModal('<button class="glass close
   const render=()=>{const eps=servers[si].server_data||[];if(ei>=eps.length)ei=0;const ep=eps[ei];
    progress[slug]={server:si,ep:ei,time:0,name:m.name,slug,poster_url:m.poster_url,thumb_url:m.thumb_url,year:m.year,type:m.type};
    try{localStorage.cinema_progress=JSON.stringify(progress)}catch(e){}
-   openModal(`<button class="glass close" onclick="closeModal()">✕</button><div class="eyebrow">ĐANG XEM</div><h2>${esc(m.name)}</h2>
+   openModal(`<button class="glass close" onclick="closeModal()">×</button><div class="eyebrow">ĐANG XEM</div><h2>${esc(m.name)}</h2>
    <iframe class="player-frame" src="${esc(ep.link_embed)}" allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="no-referrer" title="${esc(m.name)}"></iframe>
    <h3>Máy chủ</h3><div class="episode-list">${servers.map((s,i)=>`<button class="ep-chip ${i===si?'on':''}" onclick="watch('${esc(slug)}',${i},${ei})">${esc(String(s.server_name||('Máy chủ '+(i+1))).trim())}</button>`).join('')}</div>
    <h3>Tập phim</h3><div class="episode-list">${eps.map((e,i)=>`<button class="ep-chip ${i===ei?'on':''}" onclick="watch('${esc(slug)}',${si},${i})">${esc(e.name||('Tập '+(i+1)))}</button>`).join('')}</div>
    <div class="actions"><button class="glass" onclick="detail('${esc(slug)}')">← Chi tiết phim</button></div>`)};
   render();
- }catch(e){openModal('<button class="glass close" onclick="closeModal()">✕</button><h2>Phim chưa có nguồn phát</h2><p>Thử máy chủ hoặc phim khác nhé.</p>')}}
-function searchOpen(){openModal('<button class="glass close" onclick="closeModal()">✕</button><h2>Tìm kiếm phim</h2><input id="q" placeholder="Tên phim…" autocomplete="off"><div id="results"><p class="state-note">Gõ tên phim để tìm trong toàn bộ thư viện.</p></div>');
+ }catch(e){openModal('<button class="glass close" onclick="closeModal()">×</button><h2>Phim chưa có nguồn phát</h2><p>Thử máy chủ hoặc phim khác nhé.</p>')}}
+function searchOpen(){openModal('<button class="glass close" onclick="closeModal()">×</button><h2>Tìm kiếm phim</h2><input id="q" placeholder="Tên phim…" autocomplete="off"><div id="results"><p class="state-note">Gõ tên phim để tìm trong toàn bộ thư viện.</p></div>');
  const q=$('#q');q.focus();let timer;
  q.addEventListener('input',()=>{clearTimeout(timer);const kw=q.value.trim();
   if(!kw){$('#results').innerHTML='<p class="state-note">Gõ tên phim để tìm trong toàn bộ thư viện.</p>';return}
   $('#results').innerHTML='<p class="state-note">Đang tìm…</p>';
   timer=setTimeout(async()=>{try{const d=await api('/tim-kiem?keyword='+encodeURIComponent(kw)+'&limit=24');
    (d.items||[]).forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
-   $('#results').innerHTML=(d.items||[]).map(m=>`<button class="result" onclick="detail('${esc(m.slug)}')">${esc(m.name)} · ${esc(m.year||'')} · ${typeOf(m)==='series'?'Phim bộ':'Phim lẻ'}</button>`).join('')||'<p class="state-note">Không tìm thấy phim.</p>';
+   $('#results').innerHTML=(d.items||[]).map(m=>`<button class="result" onclick="detail('${esc(m.slug)}')"><img loading="lazy" src="${esc(poster(m))}" alt="" onerror="this.style.visibility='hidden'"><span><strong>${esc(m.name)}</strong><br><small>${esc(m.year||'')} · ${typeOf(m)==='series'?'Phim bộ':'Phim lẻ'}${m.origin_name?' · '+esc(m.origin_name):''}</small></span></button>`).join('')||'<p class="state-note">Không tìm thấy phim.</p>';
   }catch(e){$('#results').innerHTML='<p class="state-note">Tìm kiếm lỗi, thử lại nhé.</p>'}},350)});}
-async function moodSearch(kw,btn){document.querySelectorAll('#moods button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+async function moodSearch(slug,btn){document.querySelectorAll('#moods button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
  $('#moodRail').innerHTML='<p class="state-note">Đang tải…</p>';
- try{const d=await api('/tim-kiem?keyword='+encodeURIComponent(kw)+'&limit=18');
-  (d.items||[]).forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
-  $('#moodRail').innerHTML=cards(d.items||[])}catch(e){$('#moodRail').innerHTML='<p class="state-note">Không tải được mục này.</p>'}}
+ try{const d=await api('/the-loai/'+encodeURIComponent(slug)+'?limit=36');
+  const items=(d.items||[]).filter(allowed);
+  items.forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
+  $('#moodRail').innerHTML=cards(items.slice(0,18))}catch(e){$('#moodRail').innerHTML='<p class="state-note">Không tải được mục này.</p>'}}
 async function loadLibrary(page){libPage=Math.max(1,page);$('#libInfo').textContent='Đang tải trang '+libPage+'…';
- try{const d=await api('/danh-sach/phim-moi-cap-nhat?page='+libPage);const pg=d.pagination||{};
+ try{const d=await api('/danh-sach/phim-moi-cap-nhat?page='+libPage);const pg=d.pagination||{};if(d.pathImage)pathImage=d.pathImage;
   libTotalPages=pg.totalPages||libPage;libTotal=pg.totalItems||0;
   (d.items||[]).forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
   $('#discover').innerHTML=cards(d.items||[]);
@@ -144,24 +165,27 @@ function renderContinue(){let progress={};try{progress=JSON.parse(localStorage.c
  if(!items.length)return;$('#continueSection').hidden=false;
  $('#continueGrid').innerHTML=items.map(x=>`<button class="continue-card" onclick="watch('${esc(x.slug)}')"><img loading="lazy" src="${esc(x.poster_url||x.thumb_url||'')}" alt=""><strong>${esc(x.name)}</strong><small>${x.ep!=null?'Tập '+(Number(x.ep)+1):'Tiếp tục xem'}</small></button>`).join('')}
 async function init(){try{
-  const [p1,p2]=await Promise.all([api('/danh-sach/phim-moi-cap-nhat?page=1'),api('/danh-sach/phim-moi-cap-nhat?page=2')]);
-  movies=[...(p1.items||[]),...(p2.items||[])];
+  const [p1,p2,p3,thai,lgbt]=await Promise.all([api('/danh-sach/phim-moi-cap-nhat?page=1'),api('/danh-sach/phim-moi-cap-nhat?page=2'),api('/danh-sach/phim-moi-cap-nhat?page=3'),api('/quoc-gia/thai-lan?limit=100').catch(()=>({items:[]})),api('/the-loai/lgbt?limit=100').catch(()=>({items:[]}))]);
+  if(p1.pathImage)pathImage=p1.pathImage;
+  [...(thai.items||[]),...(lgbt.items||[])].forEach(m=>{if(m&&m.slug)excluded.add(m.slug)});
+  const seen=new Set();movies=[...(p1.items||[]),...(p2.items||[]),...(p3.items||[])].filter(m=>m&&m.slug&&!seen.has(m.slug)&&seen.add(m.slug));
+  recs=movies.filter(allowed);
   const pg=p1.pagination||{};libTotalPages=pg.totalPages||1;libTotal=pg.totalItems||movies.length;
   hero(0);setCat('all',false);
-  $('#rail2').innerHTML=cards(movies.slice(18,36));
-  if(movies[1])$('#editImg').src=backdrop(movies[1]);
-  $('#rankRail').innerHTML=movies.slice(0,10).map((m,i)=>`<button class="rankitem" aria-label="${esc(m.name)}" onclick="detail('${esc(m.slug)}')"><em>${i+1}</em><img loading="lazy" src="${esc(poster(m))}" alt=""></button>`).join('');
-  const worlds=[['Phim bộ mới',movies.find(m=>typeOf(m)==='series'),'series'],['Phim lẻ mới',movies.find(m=>typeOf(m)==='movie'),'movie'],['Mới nhất',movies[0],'all'],['Danh sách của bạn',saved[0]||movies[2],'saved']];
+  $('#rail2').innerHTML=cards(recs.slice(18,36));
+  if(recs[1])$('#editImg').src=backdrop(recs[1]);
+  $('#rankRail').innerHTML=recs.slice(0,10).map((m,i)=>`<button class="rankitem" aria-label="${esc(m.name)}" onclick="detail('${esc(m.slug)}')"><em>${i+1}</em><img loading="lazy" src="${esc(poster(m))}" alt=""></button>`).join('');
+  const worlds=[['Phim bộ mới',recs.find(m=>typeOf(m)==='series'),'series'],['Phim lẻ mới',recs.find(m=>typeOf(m)==='movie'),'movie'],['Mới nhất',recs[0],'all'],['Danh sách của bạn',saved[0]||recs[2],'saved']];
   $('#worlds').innerHTML=worlds.map(w=>`<button class="world" onclick="setCat('${w[2]}')">${w[1]?`<img loading="lazy" src="${esc(backdrop(w[1]))}" alt="">`:''}<strong>${w[0]}</strong><small>Khám phá →</small></button>`).join('');
-  const feat=movies[1]||movies[0];
+  const feat=recs[1]||recs[0];
   if(feat){$('#feature').insertAdjacentHTML('afterbegin',`<img loading="lazy" src="${esc(backdrop(feat))}" alt="">`);
    $('#featureText').textContent=feat.name+' · '+(feat.year||'');$('#feature').onclick=()=>detail(feat.slug)}
-  $('#seriesRail').innerHTML=cards(movies.filter(m=>typeOf(m)==='series').slice(0,18));
-  const moods=[['Hành động','hành động'],['Tình cảm','tình cảm'],['Kinh dị','kinh dị'],['Hài hước','hài']];
+  $('#seriesRail').innerHTML=cards(recs.filter(m=>typeOf(m)==='series').slice(0,18));
+  const moods=[['Hành động','hanh-dong'],['Lãng mạn','lang-man'],['Kinh dị','kinh-di'],['Hài','hai']];
   $('#moods').innerHTML=moods.map((m,i)=>`<button class="glass" aria-pressed="${i===0}" onclick="moodSearch('${m[1]}',this)">${m[0]}</button>`).join('');
   moodSearch(moods[0][1],document.querySelector('#moods button'));
   renderContinue();loadLibrary(1);
-  setInterval(()=>{if($('#overlay').hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)hero(current+1)},10000);
+  heroTimer=setInterval(()=>{if($('#overlay').hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)hero(current+1)},10000);
   const path=location.pathname;let mm;
   if((mm=path.match(/^\/phim\/(.+)$/)))detail(decodeURIComponent(mm[1]),false);
   else if((mm=path.match(/^\/xem-phim\/(.+)$/)))watch(decodeURIComponent(mm[1]));
