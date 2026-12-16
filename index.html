@@ -96,8 +96,10 @@ function setCat(c,scroll=true){cat=c;const b=document.querySelector(`[data-cat="
  const list=c==='all'?recs:c==='saved'?saved:recs.filter(m=>typeOf(m)===c);
  const railList=list.slice(0,18);$('#rail').innerHTML=cards(railList);
  const railSlugs=new Set(railList.map(m=>m.slug));
- const seen2=new Set();const pool2=[...(pop.length?pop.slice(4):[]),...recs].filter(m=>!railSlugs.has(m.slug)&&!seen2.has(m.slug)&&seen2.add(m.slug));$('#rail2').innerHTML=cards((c==='movie'||c==='series'?pool2.filter(m=>typeOf(m)===c):pool2).slice(0,18));
- const sr=$('#seriesRail');if(sr)sr.innerHTML=cards(recs.filter(m=>typeOf(m)==='series'&&!railSlugs.has(m.slug)).slice(0,18));
+ const seen2=new Set();const pool2=[...(pop.length?pop.slice(4):[]),...recs].filter(m=>!railSlugs.has(m.slug)&&!seen2.has(m.slug)&&seen2.add(m.slug));
+ const rail2List=(c==='movie'||c==='series'?pool2.filter(m=>typeOf(m)===c):pool2).slice(0,18);$('#rail2').innerHTML=cards(rail2List);
+ const usedSlugs=new Set([...railSlugs,...rail2List.map(m=>m.slug)]);const seen3=new Set();
+ const sr=$('#seriesRail');if(sr)sr.innerHTML=cards([...recs,...pop].filter(m=>typeOf(m)==='series'&&!usedSlugs.has(m.slug)&&!seen3.has(m.slug)&&seen3.add(m.slug)).slice(0,18));
  if(c==='movie'||c==='series')hero(0);
  if(scroll)$('#railTitle').scrollIntoView({behavior:'smooth',block:'center'});}
 function moveDrop(b){if(!b)return;const drop=$('.drop');drop.style.width=Math.max(1,b.offsetWidth-2)+'px';drop.style.transform=`translateX(${b.offsetLeft+1}px)`}
