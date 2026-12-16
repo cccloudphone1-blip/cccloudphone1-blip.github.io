@@ -114,7 +114,7 @@ function setCat(c,scroll=true){cat=c;const b=document.querySelector(`[data-cat="
  if(c==='movie'||c==='series')hero(0);
  const chartSeen=new Set();const chart=[...(pop.length?pop:recs),...[...recs].sort(byFame)].filter(m=>(c!=='movie'&&c!=='series'||typeOf(m)===c)&&!chartSeen.has(m.slug)&&chartSeen.add(m.slug)).slice(0,10);
  $('#rankRail').innerHTML=chart.map((m,i)=>`<button class="rankitem" aria-label="${esc(m.name)}" onclick="detail('${esc(m.slug)}')"><em>${i+1}</em><img loading="lazy" src="${esc(poster(m))}" alt=""></button>`).join('');
- if(scroll){window.scrollTo({top:0,behavior:'smooth'});if(c!=='saved')loadLibrary(1);if(curMood)moodSearch(curMood.slug,curMood.btn)}}
+ if(scroll){window.scrollTo({top:0,behavior:'smooth'});loadLibrary(1);if(curMood)moodSearch(curMood.slug,curMood.btn)}}
 function moveDrop(b){if(!b)return;const drop=$('.drop');drop.style.width=Math.max(1,b.offsetWidth-2)+'px';drop.style.transform=`translateX(${b.offsetLeft+1}px)`}
 document.querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click',()=>setCat(b.dataset.cat)));
 window.addEventListener('resize',()=>moveDrop(document.querySelector(`[data-cat="${cat}"]`)));
