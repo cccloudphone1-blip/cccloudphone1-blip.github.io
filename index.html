@@ -33,7 +33,7 @@ nav{background:#101116d9;text-shadow:0 1px 8px #000c}
 .dots{z-index:3}
 .dots button{width:26px;height:26px;border-radius:20px}
 .dots .on{width:42px}
-.rail{display:flex;overflow-x:auto}
+.rail{display:flex;overflow-x:auto;scrollbar-width:none}.rail::-webkit-scrollbar,.rankrail::-webkit-scrollbar,.continue-grid::-webkit-scrollbar{display:none}.rankrail,.continue-grid{scrollbar-width:none}
 .rail .movie{flex:0 0 clamp(145px,15vw,190px)}
 .modal .rail{display:grid}
 .modal .rail .movie{flex:none;width:auto;min-width:0}
@@ -112,7 +112,7 @@ function saveSlug(slug){const has=saved.some(m=>m.slug===slug);if(has)saved=save
  toast(has?'Đã bỏ khỏi danh sách':'Đã thêm vào danh sách');const sb=$('#saveBtn');if(sb)sb.textContent=has?'＋ Lưu phim':'✓ Đã lưu — bấm để bỏ';if(cat==='saved')setCat('saved',false)}
 function openModal(html){const o=$('#overlay'),md=$('#modal');o.hidden=false;md.innerHTML=html;
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&md.animate)md.animate([{transform:'translateY(24px) scale(.97)',opacity:0},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.18,.82,.22,1)'});
- md.scrollTop=0;}
+ md.scrollTop=0;const cb=md.querySelector('.close');if(cb)cb.focus({preventScroll:true});}
 function closeModal(){$('#overlay').hidden=true;$('#modal').innerHTML='';currentWatch='';renderContinue();if(location.pathname!=='/')history.pushState(null,'','/')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#overlay').hidden)closeModal();
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchOpen()}});
@@ -162,10 +162,14 @@ function searchOpen(){openModal('<button class="glass close" onclick="closeModal
    (d.items||[]).forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
    const seenS=new Set();$('#results').innerHTML=[...(d.items||[])].filter(allowed).sort(byFame).filter(m=>{const k=(m.tmdb&&m.tmdb.id)?typeOf(m)+':'+m.tmdb.id:m.slug;if(seenS.has(k))return false;seenS.add(k);return true}).map(m=>`<button class="result" onclick="detail('${esc(m.slug)}')"><img loading="lazy" src="${esc(poster(m))}" alt="" onerror="this.style.visibility='hidden'"><span><strong>${esc(m.name)}</strong><br><small>${esc(m.year||'')} · ${typeOf(m)==='series'?'Phim bộ':'Phim lẻ'}${m.origin_name?' · '+esc(m.origin_name):''}</small></span></button>`).join('')||'<p class="state-note">Không tìm thấy phim.</p>';
   }catch(e){$('#results').innerHTML='<p class="state-note">Tìm kiếm lỗi, thử lại nhé.</p>'}},350)});}
+const detailCache=new Map();
 async function moodSearch(slug,btn){document.querySelectorAll('#moods button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
  $('#moodRail').innerHTML='<p class="state-note">Đang tải…</p>';
- try{const d=await api('/the-loai/'+encodeURIComponent(slug)+'?limit=36');
-  const items=(d.items||[]).filter(allowed).sort(byFame);
+ try{const d=await api('/the-loai/'+encodeURIComponent(slug)+'?limit=100');
+  const baseKey=m=>String(m.origin_name||m.name||m.slug).toLowerCase().replace(/\s*-?\s*(phần|season|part)\s*\d+.*$/i,'').trim();
+  const seenB=new Set();const cand=(d.items||[]).filter(allowed).sort(byFame).filter(m=>{const k=baseKey(m);if(seenB.has(k))return false;seenB.add(k);return true}).slice(0,36);
+  const verified=await Promise.all(cand.map(async m=>{try{if(!detailCache.has(m.slug))detailCache.set(m.slug,await api('/phim/'+encodeURIComponent(m.slug)));const dd=detailCache.get(m.slug);const cats=((dd.movie||{}).category||[]).map(c=>c.slug);const ix=cats.indexOf(slug);const eps=(dd.episodes||[]).reduce((a,x)=>a+(x.server_data||[]).length,0);const ok=eps>0&&ix>=0&&cats.slice(0,ix).every(c=>c==='phim-nhac');return ok?m:null}catch(e){return null}}));
+  let items=verified.filter(Boolean);if(items.length<6)items=cand;
   items.forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
   $('#moodRail').innerHTML=cards(items.slice(0,18))}catch(e){$('#moodRail').innerHTML='<p class="state-note">Không tải được mục này.</p>'}}
 let libReq=0;
