@@ -103,7 +103,8 @@
         /* Nhung thang trang phat cua VSMov nhu trang cua ho: logo trong, khong quang cao. */
         if (jw) { try { jw.remove(); } catch (e) {} jw = null; }
         wrap.innerHTML = '<iframe src="' + embedUrl + '" style="width:100%;height:100%;border:0" '
-          + 'allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="no-referrer"></iframe>';
+          + 'allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="no-referrer"></iframe>'
+          + '<div class="logo-cover" aria-hidden="true"></div>';
       },
       setSubtitle: function (sub) { loadSubtitles(sub ? [sub] : []); },
       setOffset: function (v) { offset = v; },
