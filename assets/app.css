@@ -86,3 +86,5 @@ select.sub-select{background:var(--surface);color:var(--text);border:1px solid v
   .logo{font-size:17px}
   .app-main{padding:16px 12px 40px}
 }
+
+.logo-cover{position:absolute;right:18%;bottom:2.2%;width:9%;height:6%;background:radial-gradient(ellipse at center,rgba(0,0,0,.92) 55%,rgba(0,0,0,0) 78%);pointer-events:none;z-index:5}
