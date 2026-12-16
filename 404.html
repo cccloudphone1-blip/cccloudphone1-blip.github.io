@@ -167,18 +167,6 @@ async function loadLibrary(page){const pgNo=Math.max(1,page);libPage=pgNo;const 
   libCache.set(pgNo,{items:libItems,totalPages,total});
   show(libItems,totalPages,total);
  }catch(e){if(req===libReq)$('#libInfo').textContent='Không tải được thư viện.'}}
-$('#libPrev').disabled=libPage<=1;$('#libNext').disabled=libPage>=libTotalPages;return}
-  const d=await api('/danh-sach/phim-moi-cap-nhat?page='+libPage);const pg=d.pagination||{};if(d.pathImage)pathImage=d.pathImage;
-  libTotalPages=pg.totalPages||libPage;libTotal=pg.totalItems||0;
-  (d.items||[]).forEach(m=>{if(!findMovie(m.slug))movies.push(m)});
-  const seenLib=new Set([...libCache.values()].flatMap(c=>c.items.map(m=>m.slug)));
-  const libItems=(d.items||[]).filter(m=>allowed(m)&&!seenLib.has(m.slug));
-  libCache.set(libPage,{items:libItems,totalPages:libTotalPages,total:libTotal});
-  $('#discover').innerHTML=cards(libItems);
-  $('#libInfo').textContent=`Trang ${libPage} / ${libTotalPages.toLocaleString('vi-VN')} · ${libTotal.toLocaleString('vi-VN')} phim`;
-  $('#footNote').textContent=`Thư viện ${libTotal.toLocaleString('vi-VN')} phim · cập nhật trực tiếp`;
-  $('#libPrev').disabled=libPage<=1;$('#libNext').disabled=libPage>=libTotalPages;
- }catch(e){$('#libInfo').textContent='Không tải được thư viện.'}}
 $('#libPrev').onclick=()=>loadLibrary(libPage-1);
 $('#libNext').onclick=()=>loadLibrary(libPage+1);
 function renderContinue(){let progress={};try{progress=JSON.parse(localStorage.cinema_progress||'{}')}catch(e){}
