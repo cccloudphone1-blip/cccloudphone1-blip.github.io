@@ -165,7 +165,7 @@ function renderContinue(){let progress={};try{progress=JSON.parse(localStorage.c
  if(!items.length)return;$('#continueSection').hidden=false;
  $('#continueGrid').innerHTML=items.map(x=>`<button class="continue-card" onclick="watch('${esc(x.slug)}')"><img loading="lazy" src="${esc(x.poster_url||x.thumb_url||'')}" alt=""><strong>${esc(x.name)}</strong><small>${x.ep!=null?'Tập '+(Number(x.ep)+1):'Tiếp tục xem'}</small></button>`).join('')}
 async function init(){try{
-  const [p1,p2,p3,thai,lgbt]=await Promise.all([api('/danh-sach/phim-moi-cap-nhat?page=1'),api('/danh-sach/phim-moi-cap-nhat?page=2'),api('/danh-sach/phim-moi-cap-nhat?page=3'),api('/quoc-gia/thai-lan?limit=100').catch(()=>({items:[]})),api('/the-loai/lgbt?limit=100').catch(()=>({items:[]}))]);
+  const [p1,p2,p3,thai,lgbt]=await Promise.all([api('/danh-sach/phim-moi-cap-nhat?page=1'),api('/danh-sach/phim-moi-cap-nhat?page=2'),api('/danh-sach/phim-moi-cap-nhat?page=3'),api('/quoc-gia/thai-lan?limit=500').catch(()=>({items:[]})),api('/the-loai/lgbt?limit=500').catch(()=>({items:[]}))]);
   if(p1.pathImage)pathImage=p1.pathImage;
   [...(thai.items||[]),...(lgbt.items||[])].forEach(m=>{if(m&&m.slug)excluded.add(m.slug)});
   const seen=new Set();movies=[...(p1.items||[]),...(p2.items||[]),...(p3.items||[])].filter(m=>m&&m.slug&&!seen.has(m.slug)&&seen.add(m.slug));
