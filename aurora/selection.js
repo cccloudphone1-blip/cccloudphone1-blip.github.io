@@ -189,6 +189,14 @@ function initGlass() {
   );
   let last = performance.now();
   function frame(now) {
+    if (document.body.classList.contains("watching")) {
+      document.addEventListener(
+        "cinema-return",
+        () => requestAnimationFrame(frame),
+        { once: true },
+      );
+      return;
+    }
     let dt = Math.min((now - last) / 1000, 0.025);
     last = now;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -243,6 +251,7 @@ $("#editImg").src = img(movies[1], true);
 setInterval(() => {
   if (
     !document.hidden &&
+    !document.body.classList.contains("watching") &&
     $("#overlay").hidden &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches
   )

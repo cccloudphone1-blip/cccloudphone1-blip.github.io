@@ -9,16 +9,51 @@ import {
   write,
   loadScript,
   esc,
-} from "./api.js?v=12.1";
-import { showDetail, search, historyPanel } from "./details.js?v=12.1";
+} from "./api.js?v=12.2";
+import { showDetail, search, historyPanel } from "./details.js?v=12.2";
 const path = location.pathname.split("/");
 const boot = document.querySelector("#boot");
 if ("serviceWorker" in navigator)
-  navigator.serviceWorker
-    .register("/sw.js", { updateViaCache: "none" })
-    .catch(() => {});
+  addEventListener(
+    "load",
+    () =>
+      navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .catch(() => {}),
+    { once: true },
+  );
 async function home() {
-  const pages = await Promise.allSettled([1, 2, 3].map((n) => list(n)));
+  // Start downloads during the API round trip, then execute in V12 order.
+  const scripts = ["selection", "collections", "experiences", "library", "motion"];
+  for (const name of scripts) {
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "script";
+    link.href = "/aurora/" + name + ".js?v=12.2";
+    document.head.append(link);
+  }
+  const hot = read("selection", null);
+  const now = Date.now();
+  const fresh =
+    hot?.expires > now && Array.isArray(hot.items) && hot.items.length >= 10;
+  let pages;
+  if (fresh) pages = [{ value: { items: hot.items } }];
+  else {
+    // A slow auxiliary page must not block a usable first page.
+    const ready = [];
+    const jobs = [1, 2, 3].map((n) =>
+      list(n).then((data) => {
+        if (data.items?.length) ready.push({ value: data });
+      }),
+    );
+    const all = Promise.allSettled(jobs);
+    await Promise.race([all, new Promise((r) => setTimeout(r, 1250))]);
+    if (
+      ready.reduce((n, p) => n + p.value.items.filter(recommend).length, 0) < 10
+    )
+      await all;
+    pages = ready;
+  }
   const sorted = pages
     .flatMap((p) => p.value?.items || [])
     .filter(recommend)
@@ -28,6 +63,35 @@ async function home() {
     40,
   );
   if (items.length < 10) throw Error("catalog");
+  if (!fresh && pages.length === 3) {
+    const safe = items.map(
+      ({
+        name,
+        slug,
+        year,
+        tmdb,
+        poster_url,
+        thumb_url,
+        origin_name,
+        modified,
+      }) => ({
+        name,
+        slug,
+        year,
+        tmdb,
+        poster_url,
+        thumb_url,
+        origin_name,
+        modified,
+      }),
+    );
+    if (
+      safe.every(
+        (m) => ![m.poster_url, m.thumb_url].some((u) => u?.includes("?")),
+      )
+    )
+      write("selection", { expires: now + 180000, items: safe });
+  }
   const rows = items.map(tuple),
     meta = items.map(metadata);
   // Only public movie fields survive a reload. Player URLs are never persisted.
@@ -77,12 +141,10 @@ async function home() {
         .sort((i, j) => items[i].name.localeCompare(items[j].name, "vi")),
     ],
   ].filter((g) => g[1].length);
-  const recent = updates
-    .slice(0, 3)
-    .map(({ i, time }) => ({
-      i,
-      date: time.slice(0, 10).split("-").reverse().join("/"),
-    }));
+  const recent = updates.slice(0, 3).map(({ i, time }) => ({
+    i,
+    date: time.slice(0, 10).split("-").reverse().join("/"),
+  }));
   function restore(k) {
     const v = read(k, {});
     const ref = (i) => append(v.refs?.[i]);
@@ -174,7 +236,11 @@ async function home() {
   async function drain() {
     if (busy) return;
     busy = true;
-    while (queue.size && !document.hidden) {
+    while (
+      queue.size &&
+      !document.hidden &&
+      !document.body.classList.contains("watching")
+    ) {
       const batch = [...queue].slice(0, 2);
       batch.forEach((i) => queue.delete(i));
       await Promise.all(batch.map(hydrate));
@@ -188,26 +254,17 @@ async function home() {
     if (!document.hidden && queue.size) drain();
   });
   // Classic scripts retain the V12 inline handlers and their original lexical scope.
-  for (const name of [
-    "selection",
-    "collections",
-    "experiences",
-    "library",
-    "motion",
-  ])
-    await loadScript(name);
+  await Promise.all(scripts.map(loadScript));
   boot.remove();
   document.body.classList.remove("pending");
   if (path[1] === "phim" && valid(path[2])) {
     const i = bySlug.get(path[2]) ?? insert((await film(path[2])).movie);
     window.detail(i);
   }
-  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 800));
-  if (!navigator.connection?.saveData)
-    idle(() => {
-      ids.slice(0, 3).forEach((i) => queue.add(i));
-      drain();
-    });
+  document.addEventListener("cinema-return", () => {
+    if (queue.size) drain();
+  });
+
   // Hydrate only the current selection when a metadata-dependent panel is actually visited.
   const observer = new IntersectionObserver((entries) => {
     if (
@@ -226,7 +283,8 @@ try {
   if (path[1] === "xem-phim") {
     document.body.replaceChildren(boot);
     document.body.classList.remove("pending");
-    await (await import("./watch.js?v=12.1")).watch(path[2]);
+    const data = film(path[2]);
+    await (await import("./watch.js?v=12.2")).watch(path[2], data);
     boot.remove();
   } else await home();
 } catch {

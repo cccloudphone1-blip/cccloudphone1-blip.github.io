@@ -113,7 +113,8 @@ export function record(m, g, e, seconds, duration) {
 export function loadScript(name) {
   return new Promise((ok, fail) => {
     const s = document.createElement("script");
-    s.src = "/aurora/" + name + ".js?v=12.1";
+    s.async = false;
+    s.src = "/aurora/" + name + ".js?v=12.2";
     s.onload = ok;
     s.onerror = fail;
     document.head.append(s);

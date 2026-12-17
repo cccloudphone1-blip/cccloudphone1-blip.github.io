@@ -1,4 +1,4 @@
-import { loadScript } from "./api.js?v=12.1";
+import { loadScript } from "./api.js?v=12.2";
 let engine;
 export function direct(host, ep, { resume, save, next, fallback }) {
   host.innerHTML = `<video playsinline preload="metadata" crossorigin="anonymous"></video><span role="status" class="buffer">Đang tải…</span>

@@ -1,8 +1,8 @@
-import { film, read, record, esc, plain } from "./api.js?v=12.1";
-import { direct } from "./player.js?v=12.1";
-export async function watch(slug) {
-  const { movie, episodes = [] } = await film(slug);
-  const groups = episodes.filter((g) => g.server_data?.length);
+import { film, read, record, esc, plain } from "./api.js?v=12.2";
+import { direct } from "./player.js?v=12.2";
+export async function watch(slug, source = film(slug)) {
+  const { movie, episodes = [] } = await source;
+  const groups = episodes;
   const query = new URLSearchParams(location.search);
   const last = read("history", []).find((x) => x.key === slug);
   let group = Number(query.get("source") ?? last?.g ?? 0),
@@ -12,9 +12,9 @@ export async function watch(slug) {
   root.innerHTML = `<a href="/">← Trang chủ</a><h1>${esc(movie.name)}</h1><div class="living-player" id="screen"></div><div class="v4row" id="sources"></div><div id="episodes" class="episode-list"></div><p>${esc(plain(movie.content))}</p>`;
   document.body.append(root);
   const screen = root.querySelector("#screen");
-  if (!groups.length) {
+  if (!groups.some((g) => g.server_data?.length)) {
     screen.textContent = "Chưa có nguồn phát.";
-    return;
+    return () => root.remove();
   }
   let dispose = () => {},
     version = 0;
@@ -35,7 +35,9 @@ export async function watch(slug) {
     dispose = () => {};
     screen.replaceChildren();
     const token = ++version;
-    group = groups[g] ? g : 0;
+    group = groups[g]?.server_data?.length
+      ? g
+      : groups.findIndex((x) => x.server_data?.length);
     const data = groups[group].server_data;
     episode = data[e] ? e : 0;
     const ep = data[episode];
@@ -51,7 +53,7 @@ export async function watch(slug) {
       (n) =>
         select(
           n,
-          groups[n].server_data.findIndex((x) => x.name === ep.name),
+          (groups[n].server_data || []).findIndex((x) => x.name === ep.name),
         ),
     );
     menu(
@@ -74,6 +76,24 @@ export async function watch(slug) {
       frame.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
       frame.allowFullscreen = true;
       frame.src = ep.link_embed;
+      const loading = document.createElement("p");
+      loading.className = "load-note";
+      loading.role = "status";
+      loading.textContent = "Đang kết nối máy chủ phát…";
+      screen.before(loading);
+      const timer = setTimeout(() => {
+        loading.textContent =
+          "Máy chủ phản hồi chậm. Bạn có thể tải lại tập này.";
+      }, 6500);
+      function clear() {
+        clearTimeout(timer);
+        loading.remove();
+      }
+      frame.addEventListener("load", clear, { once: true });
+      dispose = () => {
+        clear();
+        frame.remove();
+      };
       screen.replaceChildren(frame);
     }
     // Only use direct URLs explicitly supplied in the public episode object.
@@ -90,15 +110,20 @@ export async function watch(slug) {
     } else embed();
   }
   select(group, episode);
-  addEventListener(
-    "pagehide",
-    (event) => {
-      if (!event.persisted) {
-        version++;
-        dispose();
-        screen.replaceChildren();
-      }
-    },
-    { once: true },
-  );
+  const retry = document.createElement("button");
+  retry.className = "glass";
+  retry.textContent = "Tải lại tập";
+  retry.onclick = () => select(group, episode);
+  root.querySelector("#episodes").after(retry);
+  const leave = (e) => {
+    if (!e.persisted) cleanup();
+  };
+  function cleanup() {
+    removeEventListener("pagehide", leave);
+    version++;
+    dispose();
+    root.remove();
+  }
+  addEventListener("pagehide", leave);
+  return cleanup;
 }

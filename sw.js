@@ -1,5 +1,5 @@
 // Ignore all routes except our own exact, versioned shell assets.
-const version = "12.1";
+const version = "12.2";
 const key = "h0syh0ang-cinema-" + version;
 const files = [
   "v12.css",
