@@ -119,6 +119,18 @@ nav .dragging .drop:before{opacity:1}
 nav>.glass{background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff35;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 1px 4px #0009;padding:10px 16px}
 nav .tabs button{padding-inline:10px}
 nav>.glass{padding-inline:12px}
+</style><style id="nav-droplet-fix">
+/* Prepared 2026-12-17 morning, NOT pushed live yet.
+   Symptom verified live 07:47-07:49: droplet ~3x "Khám phá" width, overlapping logo.
+   Likely cause: .tabs button{flex:1} (from the mobile bottom-bar rules) also applies
+   inside the desktop nav, stretching each tab button; glassTarget() then sizes the
+   droplet to button.offsetWidth-2, so the droplet inherits the stretched width.
+   Fix: on desktop, tabs size to their text again; droplet math unchanged. */
+@media (min-width:701px){
+  nav .tabs{flex:0 0 auto}
+  nav .tabs button{flex:0 0 auto}
+}
+
 </style></head>
 <body>
 <nav><div class="brand">h0syh0aπg<small>CINEMA</small></div>
