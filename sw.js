@@ -1,5 +1,5 @@
 // Ignore all routes except our own exact, versioned shell assets.
-const version = "12.3";
+const version = "12.4";
 const key = "h0syh0ang-cinema-" + version;
 const files = [
   "v12.css",
@@ -13,6 +13,8 @@ const files = [
   "library.js",
   "motion.js",
   "watch.js",
+  "source.js",
+  "seek.js",
   "player.js",
   "hls.js",
 ].map((name) => "/aurora/" + name + "?v=" + version);

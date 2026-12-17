@@ -1,5 +1,6 @@
-import { film, read, record, esc, plain, image, write } from "./api.js?v=12.3";
-import { direct } from "./player.js?v=12.3";
+import { resolveEpisode } from "./source.js?v=12.4";
+import { film, read, record, esc, plain, image, write } from "./api.js?v=12.4";
+import { direct } from "./player.js?v=12.4";
 export async function watch(slug, source = film(slug)) {
   const { movie, episodes = [] } = await source;
   const groups = episodes;
@@ -24,6 +25,26 @@ export async function watch(slug, source = film(slug)) {
   const fileInput = controls.querySelector("input"),
     message = controls.querySelector("span");
   controls.querySelector("#localOpen").onclick = () => fileInput.click();
+  const pick = document.createElement("div");
+  pick.className = "player-pick v4row";
+  pick.innerHTML =
+    '<button type="button" class="glass" data-mode="embed">VSMov</button><button type="button" class="glass" data-mode="direct">Aurora</button><span role="status"></span>';
+  note.before(pick);
+  const [original, own] = pick.querySelectorAll("button"),
+    hint = pick.querySelector("span");
+  let request,
+    preferred = false;
+  function mark(mode) {
+    original.setAttribute("aria-pressed", mode === "embed");
+    own.setAttribute("aria-pressed", mode === "direct");
+    own.disabled = false;
+    hint.textContent =
+      mode === "embed"
+        ? "Aurora có thể chờ lâu hơn khi tua."
+        : mode === "direct"
+          ? "Đang phát trực tiếp bằng Aurora."
+          : "";
+  }
   fileInput.onchange = () => {
     const file = fileInput.files?.[0];
     fileInput.value = "";
@@ -35,6 +56,8 @@ export async function watch(slug, source = film(slug)) {
       message.textContent = "Trình duyệt không hỗ trợ định dạng này.";
       return;
     }
+    request?.abort();
+    mark("local");
     ++version;
     dispose();
     screen.replaceChildren();
@@ -76,6 +99,7 @@ export async function watch(slug, source = film(slug)) {
   if (!groups.some((g) => g.server_data?.length)) {
     screen.textContent = "Chưa có nguồn phát.";
     retry.hidden = true;
+    pick.hidden = true;
     return () => {
       version++;
       dispose();
@@ -96,10 +120,11 @@ export async function watch(slug, source = film(slug)) {
     });
   };
   function select(g, e) {
+    request?.abort();
     dispose();
     dispose = () => {};
     screen.replaceChildren();
-    const token = ++version;
+    let token = ++version;
     retry.textContent = "Tải lại tập";
     note.textContent = "";
     message.textContent = "";
@@ -132,6 +157,7 @@ export async function watch(slug, source = film(slug)) {
     );
     record(movie, group, episode);
     function embed() {
+      mark("embed");
       if (version !== token) return;
       dispose();
       dispose = () => {};
@@ -169,25 +195,78 @@ export async function watch(slug, source = film(slug)) {
       };
       screen.replaceChildren(frame);
     }
-    // Only use direct URLs explicitly supplied in the public episode object.
-    if (/^https:\/\//i.test(ep.link_m3u8 || "")) {
+
+    function fallback(text) {
+      if (token !== version) return;
+      preferred = false;
+      embed();
+      hint.textContent = text;
+    }
+    async function aurora() {
+      if (own.disabled || own.getAttribute("aria-pressed") === "true") return;
+      request?.abort();
+      const controller = (request = new AbortController());
+      own.disabled = true;
+      hint.textContent = "Đang kiểm tra nguồn Aurora…";
+      const timeout = setTimeout(() => controller.abort(), 8500);
+      let resolved = null;
+      try {
+        resolved = await resolveEpisode(ep, controller.signal);
+      } catch {
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (request !== controller || token !== version) return;
+      own.disabled = false;
+      if (!resolved || controller.signal.aborted) {
+        preferred = false;
+        if (!screen.childElementCount) embed();
+        hint.textContent = "Tập này chưa có nguồn trực tiếp khả dụng.";
+        return;
+      }
+      dispose();
+      dispose = () => {};
+      screen.replaceChildren();
+      mark("direct");
+      preferred = true;
       note.textContent = "Aurora · HLS";
-      dispose = direct(screen, ep, {
+      retry.textContent = "Tải lại tập";
+      message.textContent = "";
+      const current = token;
+      dispose = direct(screen, resolved, {
         resume:
           read("positions", {})[slug + "/" + group + "/" + episode]?.seconds ||
           0,
         save: (time, duration) => record(movie, group, episode, time, duration),
         next:
           episode + 1 < data.length ? () => select(group, episode + 1) : null,
-        fallback: embed,
+        fallback: () => {
+          if (current === version)
+            fallback("Aurora không tải được video. Đã chuyển về VSMov.");
+        },
       });
-    } else embed();
+    }
+    original.onclick = () => {
+      preferred = false;
+      select(group, episode);
+    };
+    own.onclick = () => {
+      if (token !== version) {
+        token = ++version;
+      }
+      aurora();
+    };
+    original.disabled = !ep.link_embed;
+    mark("none");
+    if (preferred || !ep.link_embed) aurora();
+    else embed();
   }
   select(group, episode);
   const leave = (e) => {
     if (!e.persisted) cleanup();
   };
   function cleanup() {
+    request?.abort();
     removeEventListener("pagehide", leave);
     version++;
     dispose();

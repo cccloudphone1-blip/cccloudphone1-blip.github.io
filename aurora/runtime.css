@@ -239,3 +239,42 @@ body.watching > :not(.watch, .toast) {
 .watch .transport-actions .glass {
   margin: 0;
 }
+
+.watch .player-pick {
+  margin: 10px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.player-pick span {
+  color: #c9c5bf;
+  font-size: 13px;
+}
+.player-pick button:disabled {
+  opacity: 0.65;
+}
+.controls .captions {
+  padding: 8px 0;
+  max-height: 42vh;
+  overflow-y: auto;
+}
+.controls .captions label {
+  max-width: 100%;
+}
+.watch .captions button {
+  white-space: nowrap;
+}
+.watch .captions .offset {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .watch .captions {
+    max-height: 27vw;
+    padding: 6px;
+  }
+  .watch .captions input[type="file"] {
+    max-width: 130px;
+  }
+}

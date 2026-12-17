@@ -1,4 +1,5 @@
-import { loadScript } from "./api.js?v=12.3";
+import { seekAhead } from "./seek.js?v=12.4";
+import { loadScript } from "./api.js?v=12.4";
 let engine;
 export function direct(host, ep, { resume, save, next, fallback }) {
   host.innerHTML = `<video playsinline preload="metadata" crossorigin="anonymous"></video><span role="status" class="buffer">Đang tải…</span>
@@ -8,7 +9,7 @@ export function direct(host, ep, { resume, save, next, fallback }) {
  <select aria-label="Chất lượng"><option value="-1">Tự động</option></select>
  <button data-action="cc">CC</button><button data-action="pip">PiP</button>
  <button data-action="full" aria-label="Toàn màn hình">⛶</button><button data-action="next">Tập sau</button></div>
- <div class="captions" hidden><label>Phụ đề <input type="file" accept=".vtt"></label><select aria-label="Ngôn ngữ"><option value="-1">Tắt</option></select><input type="color" value="#ffffff" aria-label="Màu chữ"><input type="range" min="12" max="44" value="22" aria-label="Cỡ chữ"></div></div>`;
+ <div class="captions" hidden><button type="button" data-offset="-0.5">−0,5s</button><output class="offset">0,0s</output><button type="button" data-offset="0.5">+0,5s</button><label>Phụ đề <input type="file" accept=".vtt"></label><select aria-label="Ngôn ngữ"><option value="-1">Tắt</option></select><input type="color" value="#ffffff" aria-label="Màu chữ"><input type="range" min="12" max="44" value="22" aria-label="Cỡ chữ"></div></div>`;
   const $ = (q) => host.querySelector(q),
     v = $("video"),
     bar = $(".controls"),
@@ -47,7 +48,7 @@ export function direct(host, ep, { resume, save, next, fallback }) {
   function waiting() {
     status.hidden = false;
     clearTimeout(deadline);
-    deadline = setTimeout(fail, 15000);
+    deadline = setTimeout(fail, 26000);
   }
   function ready() {
     status.hidden = true;
@@ -58,6 +59,7 @@ export function direct(host, ep, { resume, save, next, fallback }) {
   function sync() {
     if (!Number.isFinite(v.duration)) return;
     seek.max = v.duration;
+    if (dragging) return;
     seek.value = v.currentTime;
     $("output").textContent = clock(v.currentTime) + " / " + clock(v.duration);
     if (v.currentTime > 0 && Date.now() - last > 5000) {
@@ -106,7 +108,25 @@ export function direct(host, ep, { resume, save, next, fallback }) {
   v.onvolumechange = () => {
     $("[data-action=mute]").textContent = v.muted ? "Bật tiếng" : "Tắt tiếng";
   };
+  let dragging = false;
+  seek.onpointerdown = () => {
+    dragging = true;
+  };
+  seek.onpointercancel = () => {
+    dragging = false;
+  };
+  seek.onchange = () => {
+    dragging = false;
+    v.currentTime = Number(seek.value);
+    show();
+  };
   seek.oninput = () => {
+    if (dragging) {
+      $("output").textContent =
+        clock(Number(seek.value)) + " / " + clock(v.duration);
+      show();
+      return;
+    }
     v.currentTime = Number(seek.value);
     show();
   };
@@ -137,6 +157,8 @@ export function direct(host, ep, { resume, save, next, fallback }) {
     t.kind = kind;
     t.label = label;
     t.src = src;
+    if (kind !== "metadata")
+      t.addEventListener("load", () => shift(t.track), { once: true });
     v.append(t);
     t.track.mode = kind === "metadata" ? "hidden" : "disabled";
     return t;
@@ -153,22 +175,73 @@ export function direct(host, ep, { resume, save, next, fallback }) {
     tracks.value = active;
   }
   on(v.textTracks, "addtrack", updateTracks);
-  tracks.onchange = () =>
-    Array.from(v.textTracks).forEach((t, i) => {
-      if (t.kind !== "metadata")
-        t.mode = i === +tracks.value ? "showing" : "disabled";
-    });
-  for (const t of Array.isArray(ep.subtitles) ? ep.subtitles : [])
-    if (/^https:\/\//.test(t.src)) addTrack(t.src, t.label);
-  $("input[type=file]").onchange = (e) => {
-    const f = e.target.files[0];
-    if (!f || f.size > 5000000) return;
-    const url = URL.createObjectURL(f);
+  let activeTrack = null;
+  function applyTrack() {
+    for (const t of Array.from(v.textTracks)) {
+      if (t.kind === "metadata") continue;
+      const desired = t === activeTrack ? "showing" : "disabled";
+      if (t.mode !== desired) t.mode = desired;
+    }
+  }
+  tracks.onchange = () => {
+    activeTrack = v.textTracks[Number(tracks.value || -1)] || null;
+    applyTrack();
+  };
+  on(v.textTracks, "change", applyTrack);
+  on(v, "loadedmetadata", applyTrack);
+  const times = new WeakMap();
+  let offset = 0;
+  function shift(track) {
+    for (const cue of Array.from(track.cues || [])) {
+      if (!times.has(cue)) times.set(cue, [cue.startTime, cue.endTime]);
+      const [s, e] = times.get(cue);
+      cue.startTime = Math.max(0, s + offset);
+      cue.endTime = Math.max(cue.startTime + 1.5, e + offset);
+    }
+  }
+  for (const b of cc.querySelectorAll("[data-offset]"))
+    b.onclick = () => {
+      offset = Math.max(-60, Math.min(60, offset + Number(b.dataset.offset)));
+      $(".offset").textContent = offset.toFixed(1).replace(".", ",") + "s";
+      for (const t of Array.from(v.textTracks))
+        if (t.kind !== "metadata") shift(t);
+    };
+  function installVtt(text, label, activate) {
+    if (events.signal.aborted || text.length > 5000000) return;
+    text = text.replace(/^\uFEFF/, "").trimStart();
+    if (!text.startsWith("WEBVTT")) return;
+    const url = URL.createObjectURL(new Blob([text], { type: "text/vtt" }));
     urls.push(url);
-    const t = addTrack(url, f.name);
+    const t = addTrack(url, label);
     updateTracks();
-    tracks.value = Array.from(v.textTracks).indexOf(t.track);
-    tracks.onchange();
+    if (activate) {
+      tracks.value = String(Array.from(v.textTracks).indexOf(t.track));
+      tracks.onchange();
+    }
+  }
+  let chosen = false;
+  on(tracks, "change", () => {
+    chosen = true;
+  });
+  for (const [i, t] of (Array.isArray(ep.subtitles)
+    ? ep.subtitles
+    : []
+  ).entries()) {
+    if (!/^https:\/\//.test(t.src)) continue;
+    fetch(t.src, {
+      credentials: "omit",
+      signal: events.signal,
+      priority: "low",
+    })
+      .then((r) => (r.ok ? r.text() : ""))
+      .then((text) => installVtt(text, t.label, !chosen && i === 0 && t.vi))
+      .catch(() => {});
+  }
+  $("input[type=file]").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file || file.size > 5000000) return;
+    chosen = true;
+    installVtt(await file.text(), file.name, true);
   };
   $("input[type=color]").oninput = (e) =>
     v.style.setProperty("--cc", e.target.value);
@@ -243,7 +316,15 @@ export function direct(host, ep, { resume, save, next, fallback }) {
       await engine;
       if (events.signal.aborted) return;
       if (Hls.isSupported()) {
-        hls = new Hls({ capLevelToPlayerSize: true });
+        hls = new Hls({
+          renderTextTracksNatively: !ep.subtitles?.length,
+          capLevelToPlayerSize: true,
+          maxBufferLength: 24,
+          maxMaxBufferLength: 48,
+          backBufferLength: 30,
+          startFragPrefetch: true,
+        });
+        seekAhead(v, seek, hls, events.signal);
         hls.on(Hls.Events.ERROR, (_, err) => {
           if (err.fatal) fail();
         });
