@@ -103,4 +103,40 @@ nav .drop:before{opacity:.25}nav .dragging .drop:before{opacity:1}
 nav>.glass{background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff35;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 1px 4px #0009;padding:10px 16px}
 }
 @media (min-width:701px) and (max-width:950px){nav .tabs button{padding-inline:10px}nav>.glass{padding-inline:12px}}
-</style></html>
+</style>
+<script>
+(async()=>{try{
+const api='https://vsmov.com/api';
+const [a,b,c]=await Promise.all([1,2,3].map(p=>fetch(`${api}/danh-sach/phim-moi-cap-nhat?page=${p}`).then(r=>r.json())));
+let items=[...a.items,...b.items,...c.items];
+const bad=/thai|bl|dam-my|bach-hop/i;
+items=items.filter(m=>!bad.test((m.country?.map(x=>x.slug).join(' ')+' '+m.category?.map(x=>x.slug).join(' ')+' '+m.slug)));
+items.sort((x,y)=>(y.tmdb?.vote_count||0)-(x.tmdb?.vote_count||0));
+const path=a.data.pathImage||'https://vsmov.com/storage/images/';
+const full=u=>u?(u.startsWith('http')?u:path+u):'';
+movies.length=0;
+items.slice(0,40).forEach(m=>movies.push([m.name,String(m.year||''),m.tmdb?.type==='tv'?'series':'movie',full(m.poster_url||m.thumb_url),full(m.thumb_url||m.poster_url),'',m.slug]));
+hero(0);setCat('all',false);
+// fill lower grids with real cards, original markup/classes
+const grid=(id,list)=>{let el=document.getElementById(id);if(el)el.innerHTML=cards(list)};
+let idx=movies.map((m,i)=>i);
+grid('rail2',idx.slice(8,20));grid('discover',idx.slice(0,18));grid('seriesRail',idx.filter(i=>movies[i][2]==='series').slice(0,12));
+grid('rankRail',idx.slice(0,10));grid('moodRail',idx.slice(12,24));grid('genreRail5',idx.slice(4,16));
+}catch(e){console.error(e)}})();
+// detail -> real watch page
+detail=function(i){let m=movies[i];if(m&&m[6])location.href='/xem-phim/'+m[6]};
+results=async function(q){let el=document.getElementById('results');if(!q){el.innerHTML='';return}
+try{let r=await fetch('https://vsmov.com/api/tim-kiem?keyword='+encodeURIComponent(q)+'&limit=20').then(x=>x.json());
+el.innerHTML=(r.items||[]).map(m=>`<button class="result" onclick="location.href='/xem-phim/${m.slug}'">${m.name} · ${m.year||''}</button>`).join('')||'Không tìm thấy phim'}catch(e){el.textContent='Không tìm thấy phim'}};
+</script>
+
+<script>
+if(location.pathname.startsWith('/xem-phim/')){(async()=>{let slug=location.pathname.split('/')[2];
+let r=await fetch('https://vsmov.com/api/phim/'+slug).then(x=>x.json());let m=r.movie,eps=r.episodes||[];
+document.body.innerHTML=`<div style="max-width:1100px;margin:0 auto;padding:90px 20px 40px"><a href="/" style="color:#fff">← Trang chủ</a><h1 style="color:#fff">${m.name}</h1><p style="color:#ccc">${m.content||''}</p><div id="player" style="aspect-ratio:16/9;background:#000"></div><div id="eps" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"></div></div>`;
+let first=null;eps.forEach(g=>(g.server_data||[]).forEach(ep=>{let btn=document.createElement('button');btn.textContent=ep.name;btn.style.cssText='padding:10px 16px;border-radius:20px;background:#1c1f2a;color:#fff;border:1px solid #fff3;cursor:pointer';
+btn.onclick=()=>{document.getElementById('player').innerHTML=`<iframe src="${ep.link_embed}" style="width:100%;height:100%;border:0" allowfullscreen allow="autoplay;fullscreen"></iframe>`};
+document.getElementById('eps').append(btn);if(!first)first=btn}));if(first)first.click();
+})()}
+</script>
+</html>
