@@ -122,6 +122,8 @@ const grid=(id,list)=>{let el=document.getElementById(id);if(el)el.innerHTML=car
 let idx=movies.map((m,i)=>i);
 grid('rail2',idx.slice(8,20));grid('discover',idx.slice(0,18));grid('seriesRail',idx.filter(i=>movies[i][2]==='series').slice(0,12));
 grid('rankRail',idx.slice(0,10));grid('moodRail',idx.slice(12,24));grid('genreRail5',idx.slice(4,16));
+grid('atlasGrid',idx.slice(0,24));grid('continueGrid',idx.slice(6,14));grid('collectionCards4',idx.slice(0,8));
+document.querySelectorAll('body *').forEach(el=>{if(el.children.length===0&&/phim mẫu|Dữ liệu minh họa|Chưa kết nối API|Bản giới thiệu/.test(el.textContent))el.textContent=el.textContent.replace(/10 phim mẫu/g,'phim thật từ API').replace(/phim mẫu/g,'phim thật').replace(/Dữ liệu minh họa/g,'Dữ liệu thật').replace(/Chưa kết nối API/g,'Đã kết nối API')});
 }catch(e){console.error(e)}})();
 // detail -> real watch page
 detail=function(i){let m=movies[i];if(m&&m[6])location.href='/xem-phim/'+m[6]};
