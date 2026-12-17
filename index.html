@@ -112,7 +112,7 @@ let items=[...a.items,...b.items,...c.items];
 const bad=/thai|bl|dam-my|bach-hop/i;
 items=items.filter(m=>!bad.test((m.country?.map(x=>x.slug).join(' ')+' '+m.category?.map(x=>x.slug).join(' ')+' '+m.slug)));
 items.sort((x,y)=>(y.tmdb?.vote_count||0)-(x.tmdb?.vote_count||0));
-const path=a.data.pathImage||'https://vsmov.com/storage/images/';
+const path='https://vsmov.com/storage/images/';
 const full=u=>u?(u.startsWith('http')?u:path+u):'';
 movies.length=0;
 items.slice(0,40).forEach(m=>movies.push([m.name,String(m.year||''),m.tmdb?.type==='tv'?'series':'movie',full(m.poster_url||m.thumb_url),full(m.thumb_url||m.poster_url),'',m.slug]));
