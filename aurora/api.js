@@ -114,7 +114,7 @@ export function loadScript(name) {
   return new Promise((ok, fail) => {
     const s = document.createElement("script");
     s.async = false;
-    s.src = "/aurora/" + name + ".js?v=12.2";
+    s.src = "/aurora/" + name + ".js?v=12.3";
     s.onload = ok;
     s.onerror = fail;
     document.head.append(s);

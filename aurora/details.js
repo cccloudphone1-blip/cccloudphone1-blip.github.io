@@ -1,4 +1,4 @@
-import { esc, plain, film, list, read, valid } from "./api.js?v=12.2";
+import { esc, plain, film, list, read, valid } from "./api.js?v=12.3";
 let timer,
   seq = 0;
 export function search(q) {
@@ -91,7 +91,7 @@ export async function showDetail(i) {
   const box = modal.querySelector("#information");
   const started = Date.now();
   const data = film(m[6]);
-  const player = import("./watch.js?v=12.2");
+  const player = import("./watch.js?v=12.3");
   const play = async (params = "") => {
     if (
       id !== active ||

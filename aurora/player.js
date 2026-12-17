@@ -1,4 +1,4 @@
-import { loadScript } from "./api.js?v=12.2";
+import { loadScript } from "./api.js?v=12.3";
 let engine;
 export function direct(host, ep, { resume, save, next, fallback }) {
   host.innerHTML = `<video playsinline preload="metadata" crossorigin="anonymous"></video><span role="status" class="buffer">Đang tải…</span>
@@ -17,6 +17,8 @@ export function direct(host, ep, { resume, save, next, fallback }) {
     quality = $("select"),
     cc = $(".captions"),
     tracks = $(".captions select");
+  v.tabIndex = 0;
+  v.focus({ preventScroll: true });
   const events = new AbortController(),
     urls = [];
   let hls,
@@ -230,6 +232,12 @@ export function direct(host, ep, { resume, save, next, fallback }) {
   waiting();
   async function start() {
     quality.hidden = true;
+    if (ep.localFile instanceof File) {
+      const localURL = URL.createObjectURL(ep.localFile);
+      urls.push(localURL);
+      v.src = localURL;
+      return;
+    }
     if (window.MediaSource) {
       engine ??= loadScript("hls");
       await engine;

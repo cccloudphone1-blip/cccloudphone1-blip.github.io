@@ -218,3 +218,24 @@ body.watching > :not(.watch, .toast) {
 .watch #episodes + button {
   margin-top: 12px;
 }
+
+.watch #screen {
+  background-size: cover;
+  background-position: center;
+}
+.watch .load-note {
+  font-size: 14px;
+  min-height: 2em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.watch .transport-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.watch .transport-actions .glass {
+  margin: 0;
+}

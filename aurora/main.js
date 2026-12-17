@@ -9,8 +9,8 @@ import {
   write,
   loadScript,
   esc,
-} from "./api.js?v=12.2";
-import { showDetail, search, historyPanel } from "./details.js?v=12.2";
+} from "./api.js?v=12.3";
+import { showDetail, search, historyPanel } from "./details.js?v=12.3";
 const path = location.pathname.split("/");
 const boot = document.querySelector("#boot");
 if ("serviceWorker" in navigator)
@@ -24,12 +24,18 @@ if ("serviceWorker" in navigator)
   );
 async function home() {
   // Start downloads during the API round trip, then execute in V12 order.
-  const scripts = ["selection", "collections", "experiences", "library", "motion"];
+  const scripts = [
+    "selection",
+    "collections",
+    "experiences",
+    "library",
+    "motion",
+  ];
   for (const name of scripts) {
     const link = document.createElement("link");
     link.rel = "preload";
     link.as = "script";
-    link.href = "/aurora/" + name + ".js?v=12.2";
+    link.href = "/aurora/" + name + ".js?v=12.3";
     document.head.append(link);
   }
   const hot = read("selection", null);
@@ -283,8 +289,13 @@ try {
   if (path[1] === "xem-phim") {
     document.body.replaceChildren(boot);
     document.body.classList.remove("pending");
-    const data = film(path[2]);
-    await (await import("./watch.js?v=12.2")).watch(path[2], data);
+    const early = window.auroraStart;
+    delete window.auroraStart;
+    const data =
+      early?.slug === path[2]
+        ? early.result.then((d) => d || film(path[2]))
+        : film(path[2]);
+    await (await import("./watch.js?v=12.3")).watch(path[2], data);
     boot.remove();
   } else await home();
 } catch {
