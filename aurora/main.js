@@ -1,0 +1,236 @@
+import {
+  film,
+  list,
+  valid,
+  tuple,
+  metadata,
+  recommend,
+  read,
+  write,
+  loadScript,
+  esc,
+} from "./api.js?v=12.1";
+import { showDetail, search, historyPanel } from "./details.js?v=12.1";
+const path = location.pathname.split("/");
+const boot = document.querySelector("#boot");
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker
+    .register("/sw.js", { updateViaCache: "none" })
+    .catch(() => {});
+async function home() {
+  const pages = await Promise.allSettled([1, 2, 3].map((n) => list(n)));
+  const sorted = pages
+    .flatMap((p) => p.value?.items || [])
+    .filter(recommend)
+    .sort((a, b) => b.tmdb?.vote_count - a.tmdb?.vote_count);
+  const items = [...new Map(sorted.map((m) => [m.slug, m])).values()].slice(
+    0,
+    40,
+  );
+  if (items.length < 10) throw Error("catalog");
+  const rows = items.map(tuple),
+    meta = items.map(metadata);
+  // Only public movie fields survive a reload. Player URLs are never persisted.
+  const favorites = read("favorites", []),
+    history = read("history", []),
+    profile = read("profile", {});
+  const bySlug = new Map(rows.map((m, i) => [m[6], i]));
+  function append(m) {
+    if (!m || !valid(m[6])) return -1;
+    if (!bySlug.has(m[6])) {
+      bySlug.set(m[6], rows.length);
+      rows.push(m);
+      meta.push(["", "", "", ""]);
+    }
+    return bySlug.get(m[6]);
+  }
+  function insert(m) {
+    let i = append(tuple(m));
+    if (i >= 0 && m.category) meta[i] = metadata(m);
+    return i;
+  }
+  for (const m of [
+    ...favorites,
+    ...history.map((h) => h.movie),
+    ...(profile.refs || []),
+  ])
+    append(m);
+  const ids = items.map((m, i) => i),
+    byYear = ids.slice().sort((i, j) => items[j].year - items[i].year);
+  const updates = items
+    .map((m, i) => ({ i, time: m.modified?.time || "" }))
+    .filter((x) => /^\d{4}-\d\d-\d\d/.test(x.time))
+    .sort((a, b) => b.time.localeCompare(a.time));
+  const groups = [
+    ["Nhiều lượt bình chọn", ids.slice(0, 10)],
+    ["Mới cập nhật", updates.slice(0, 10).map((x) => x.i)],
+    ["Phim lẻ", ids.filter((i) => rows[i][2] === "movie")],
+    ["Phim bộ", ids.filter((i) => rows[i][2] === "series")],
+    [
+      "Năm phát hành gần nhất",
+      byYear.filter((i) => rows[i][1] === rows[byYear[0]][1]),
+    ],
+    [
+      "Theo tên A–Z",
+      ids
+        .slice()
+        .sort((i, j) => items[i].name.localeCompare(items[j].name, "vi")),
+    ],
+  ].filter((g) => g[1].length);
+  const recent = updates
+    .slice(0, 3)
+    .map(({ i, time }) => ({
+      i,
+      date: time.slice(0, 10).split("-").reverse().join("/"),
+    }));
+  function restore(k) {
+    const v = read(k, {});
+    const ref = (i) => append(v.refs?.[i]);
+    if (k !== "profile")
+      return (v.records || [])
+        .map((x) => ({ ...x, i: ref(x.i) }))
+        .filter((x) => x.i >= 0);
+    if (!v.refs) return {};
+    return {
+      diary: v.diary
+        .map((x) => ({ ...x, i: ref(x.i) }))
+        .filter((x) => x.i >= 0),
+      ratings: Object.fromEntries(
+        Object.entries(v.ratings)
+          .map(([i, n]) => [ref(i), n])
+          .filter(([i]) => i >= 0),
+      ),
+      lists: Object.fromEntries(
+        Object.entries(v.lists).map(([k, l]) => [
+          k,
+          l.map(ref).filter((i) => i >= 0),
+        ]),
+      ),
+      progress: {},
+    };
+  }
+  function persist(k, v) {
+    const refs = {};
+    function index(i) {
+      refs[i] = rows[i];
+    }
+    if (k === "profile") {
+      v.diary.forEach((x) => index(x.i));
+      Object.keys(v.ratings).forEach(index);
+      Object.values(v.lists).flat().forEach(index);
+    } else v.forEach((x) => index(x.i));
+    write(k, { ...(k === "profile" ? v : { records: v }), refs });
+  }
+  const state = (window.cinemaData = {
+    movies: rows,
+    groups,
+    recent,
+    meta,
+    insert,
+    ids,
+    restore,
+    persist,
+    historyPanel,
+    showDetail,
+    search,
+    saved: favorites.map(append).filter((i) => i >= 0),
+    save: (indices) =>
+      write(
+        "favorites",
+        indices.map((i) => rows[i]),
+      ),
+    profiles: restore("profile"),
+    notes: restore("notes"),
+    plan: restore("plan"),
+    page: async (n) => {
+      const r = await list(n);
+      return {
+        pages: r.pagination.totalPages,
+        ids: r.items.filter((x) => valid(x.slug)).map(insert),
+      };
+    },
+  });
+  const extras = new Map();
+  async function hydrate(i) {
+    if (!rows[i]) return;
+    const slug = rows[i][6];
+    if (!extras.has(slug))
+      extras.set(
+        slug,
+        film(slug)
+          .then(({ movie }) => {
+            meta[i] = metadata(movie);
+            return meta[i];
+          })
+          .catch(() => {
+            extras.delete(slug);
+          }),
+      );
+    return extras.get(slug);
+  }
+  state.hydrate = hydrate;
+  const queue = new Set();
+  let busy = false;
+  async function drain() {
+    if (busy) return;
+    busy = true;
+    while (queue.size && !document.hidden) {
+      const batch = [...queue].slice(0, 2);
+      batch.forEach((i) => queue.delete(i));
+      await Promise.all(batch.map(hydrate));
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    busy = false;
+    window.refreshGenres?.();
+    window.updateWorlds?.();
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && queue.size) drain();
+  });
+  // Classic scripts retain the V12 inline handlers and their original lexical scope.
+  for (const name of [
+    "selection",
+    "collections",
+    "experiences",
+    "library",
+    "motion",
+  ])
+    await loadScript(name);
+  boot.remove();
+  document.body.classList.remove("pending");
+  if (path[1] === "phim" && valid(path[2])) {
+    const i = bySlug.get(path[2]) ?? insert((await film(path[2])).movie);
+    window.detail(i);
+  }
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 800));
+  if (!navigator.connection?.saveData)
+    idle(() => {
+      ids.slice(0, 3).forEach((i) => queue.add(i));
+      drain();
+    });
+  // Hydrate only the current selection when a metadata-dependent panel is actually visited.
+  const observer = new IntersectionObserver((entries) => {
+    if (
+      !entries.some((x) => x.isIntersecting) ||
+      navigator.connection?.saveData
+    )
+      return;
+    observer.disconnect();
+    for (const i of ids) if (!meta[i][2]) queue.add(i);
+    drain();
+  });
+  for (const el of document.querySelectorAll("#genres5,.u9"))
+    observer.observe(el);
+}
+try {
+  if (path[1] === "xem-phim") {
+    document.body.replaceChildren(boot);
+    document.body.classList.remove("pending");
+    await (await import("./watch.js?v=12.1")).watch(path[2]);
+    boot.remove();
+  } else await home();
+} catch {
+  boot.textContent = "Không tải được phim. Thử lại";
+  boot.onclick = () => location.reload();
+  document.body.append(boot);
+}
