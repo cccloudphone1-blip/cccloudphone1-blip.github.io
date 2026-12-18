@@ -26,17 +26,17 @@ export function seekAhead(video, seek, hls, signal) {
       (f) => f.start <= time && time < f.start + f.duration,
     );
     if (idx < 0) return;
-    // On commit Hls.js fetches the target. Request the following fragment in parallel.
+    // On commit Hls.js owns the network; speculative requests must not compete.
     const urls = list
       .slice(idx, idx + 2)
       .filter((f) => !f.encrypted && !f.byteRange?.length)
       .map((f) => f.url);
     for (const [url, job] of pending)
-      if (!urls.includes(url)) {
+      if (commit || !urls.includes(url)) {
         job.abort();
         pending.delete(url);
       }
-    for (const url of commit ? urls.slice(1) : urls.slice(0, 1)) {
+    for (const url of commit ? [] : urls.slice(0, 1)) {
       const u = new URL(url);
       if (
         u.protocol !== "https:" ||
