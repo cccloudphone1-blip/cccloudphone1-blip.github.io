@@ -1,0 +1,329 @@
+html[data-route="watch"] body.pending > :not(#boot),
+html:not([data-route="watch"]) body.pending > :not(#boot):not(nav):not(.hero):not(main):not(.tabs) {
+  visibility: hidden;
+}
+body {
+  color-scheme: dark;
+}
+.rail:has(> .movie:nth-child(7)) {
+  grid-template-columns: none;
+}
+.movie b,
+.hero h1,
+.v4tile,
+.v5tile {
+  overflow-wrap: anywhere;
+}
+.movie {
+  align-self: start;
+}
+.watch {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 30px 4vw;
+}
+.watch h1 {
+  font:
+    500 clamp(24px, 4vw, 44px) "Playfair Display",
+    serif;
+  letter-spacing: -0.025em;
+  margin: 20px 0;
+}
+.watch a {
+  color: #d8b887;
+  text-decoration: none;
+}
+.watch p {
+  line-height: 1.7;
+  color: #babac1;
+}
+.watch iframe {
+  border: none;
+  width: 100%;
+  height: 100%;
+}
+.watch [aria-pressed="true"] {
+  background: #e7d5ac;
+  color: #181410;
+}
+.watch .episode-list {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.watch .v4row {
+  margin: 18px 0;
+}
+.watch [hidden] {
+  display: none !important;
+}
+.controls {
+  position: absolute;
+  bottom: 3%;
+  left: 3%;
+  width: 94%;
+  border-radius: 20px;
+  padding: 10px 16px;
+  transition: opacity 0.2s;
+  background: #11151a99;
+  backdrop-filter: blur(20px);
+}
+.controls.idle:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+.controls > input {
+  width: 100%;
+}
+.controls input {
+  accent-color: #e4c182;
+  max-width: 100%;
+}
+.controls > div {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.controls button,
+.controls select {
+  background: #ffffff12;
+  border: none;
+  border-radius: 16px;
+  color: white;
+  padding: 8px;
+}
+.controls button:hover {
+  background: #ffffff27;
+}
+.controls output {
+  margin-right: auto;
+}
+.buffer {
+  position: absolute;
+  top: 26%;
+  padding: 10px;
+  background: #0009;
+  border-radius: 16px;
+}
+.preview {
+  position: absolute;
+  bottom: 100%;
+  width: 140px;
+  left: 40%;
+}
+video::cue {
+  color: var(--cc, white);
+  font-size: var(--cc-size, 22px);
+}
+@media (max-width: 700px) {
+  .watch {
+    padding: 12px;
+  }
+  .controls {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  .controls button,
+  .controls select {
+    font-size: 11px;
+    padding: 5px;
+  }
+  .controls > div {
+    gap: 3px;
+  }
+  .controls input[aria-label="Âm lượng"] {
+    display: none;
+  }
+  .controls .captions {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    background: #161618ef;
+    padding: 8px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero {
+    height: auto;
+    min-height: 100dvh;
+    padding-top: 110px;
+  }
+  .watch {
+    padding: 5px;
+    max-width: 165vh;
+  }
+  .watch h1 {
+    font-size: 20px;
+    margin: 5px 0;
+  }
+}
+
+.inf10 select,
+.inf10 input,
+.u9controls > *,
+.infstage > * {
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 380px) {
+  .tabs button {
+    padding-inline: 3px;
+    font-size: 11px;
+    min-width: 0;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+  .hero {
+    height: auto;
+    min-height: 76dvh;
+    padding-top: 115px;
+  }
+  .hero h1 {
+    font-size: clamp(28px, 9vw, 34px);
+  }
+}
+
+[data-color7][aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--ambient);
+}
+.u9 select,
+.u9 input {
+  max-width: 100%;
+  min-width: 0;
+}
+.controls.idle:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+.watch .controls:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Keep hit targets stable while a pointer crosses the transport bar. */
+.watch .controls.glass:is(:hover, :active) {
+  transform: none;
+  background: #11151a99;
+}
+
+body.watching > :not(.watch, .toast) {
+  display: none !important;
+}
+.watch .load-note {
+  margin: 0;
+  min-height: 1.6em;
+  color: #e1c496;
+}
+.watch #episodes + button {
+  margin-top: 12px;
+}
+
+.watch #screen {
+  background-size: cover;
+  background-position: center;
+}
+.watch .load-note {
+  font-size: 14px;
+  min-height: 2em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.watch .transport-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.watch .transport-actions .glass {
+  margin: 0;
+}
+
+.watch .player-pick {
+  margin: 10px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.player-pick span {
+  color: #c9c5bf;
+  font-size: 13px;
+}
+.player-pick button:disabled {
+  opacity: 0.65;
+}
+.controls .captions {
+  padding: 8px 0;
+  max-height: 42vh;
+  overflow-y: auto;
+}
+.controls .captions label {
+  max-width: 100%;
+}
+.watch .captions button {
+  white-space: nowrap;
+}
+.watch .captions .offset {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .watch .captions {
+    max-height: 27vw;
+    padding: 6px;
+  }
+  .watch .captions input[type="file"] {
+    max-width: 130px;
+  }
+}
+
+html:not([data-route="watch"])
+  body.pending:not(.load-failed)
+  > :is(nav, .hero, .tabs) {
+  visibility: visible;
+  pointer-events: none;
+}
+html:not([data-route="watch"]) body.pending:not(.load-failed) > #boot {
+  display: none;
+}
+html:not([data-route="watch"])
+  body.pending:not(.load-failed)
+  > .hero
+  .hero-content:empty::before {
+  content: "";
+  display: block;
+  width: min(65vw, 440px);
+  height: clamp(92px, 16vw, 170px);
+  border-radius: 20px;
+  background: linear-gradient(105deg, #fff1, #fff2, #fff1);
+}
+html:not([data-route="watch"])
+  body.pending:not(.load-failed)
+  > .hero
+  .hero-content:empty::after {
+  content: "";
+  display: block;
+  width: min(44vw, 270px);
+  height: 24px;
+  border-radius: 12px;
+  background: #fff1;
+  margin-top: 18px;
+}
+html:not([data-route="watch"]) body.pending:not(.load-failed) > main {
+  visibility: visible;
+  pointer-events: none;
+}
+html:not([data-route="watch"])
+  body.pending:not(.load-failed)
+  > main
+  > .section:not(:first-child) {
+  visibility: hidden;
+}
+html:not([data-route="watch"]) body.pending:not(.load-failed) #rail:empty {
+  min-height: 180px;
+  border-radius: 18px;
+  background: linear-gradient(105deg, #fff1, #fff2, #fff1);
+}
