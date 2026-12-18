@@ -1,248 +1,105 @@
-/*
- * A single speculative fragment can be handed to Hls.js on seek.
- * Keep the original loader for real requests, retries, and statistics.
- */
-export function createSeekPrefetch(DefaultLoader, signal) {
-  let job = null;
-  let hls, video, seek, hover;
-  let last = 0;
-  const enabled =
-    !navigator.connection?.saveData &&
-    !/2g/.test(navigator.connection?.effectiveType || "");
-
+// Limit speculative downloads to the current seek. No service worker or permanent media cache.
+export function seekAhead(video, seek, hls, signal) {
+  if (
+    navigator.connection?.saveData ||
+    /2g/.test(navigator.connection?.effectiveType)
+  )
+    return;
+  let hover,
+    last = 0;
+  const pending = new Map();
   function clear() {
     clearTimeout(hover);
-    if (!job) return;
-    const old = job;
-    job = null;
-    old.loader.destroy();
+    for (const job of pending.values()) job.abort();
+    pending.clear();
   }
   signal.addEventListener("abort", clear, { once: true });
-
-  function eligible(frag) {
-    if (!frag || frag.encrypted || frag.byteRange?.length) return false;
-    try {
-      const u = new URL(frag.url);
-      return (
-        u.protocol === "https:" &&
-        /^p\d+\.streamvsmov\.com$/i.test(u.hostname) &&
-        !u.search
-      );
-    } catch {
-      return false;
-    }
-  }
-
-  function fragmentAt(time) {
+  function warm(time, commit) {
+    if (document.hidden || signal.aborted || !Number.isFinite(time)) return;
+    for (let n = 0; n < video.buffered.length; n++)
+      if (video.buffered.start(n) <= time && video.buffered.end(n) > time)
+        return;
     const level = hls.levels[hls.loadLevel >= 0 ? hls.loadLevel : 0];
-    if (!level?.details || level.details.live || !Number.isFinite(time))
-      return null;
-    return level.details.fragments.find(
+    const list = level?.details?.fragments;
+    if (!list?.length || level.details.live) return;
+    const idx = list.findIndex(
       (f) => f.start <= time && time < f.start + f.duration,
     );
-  }
-
-  function warm(time) {
-    if (document.hidden || signal.aborted) return;
-    for (let i = 0; i < video.buffered.length; i++) {
-      if (video.buffered.start(i) <= time && time < video.buffered.end(i))
-        return;
-    }
-    const frag = fragmentAt(time);
-    if (!eligible(frag) || job?.url === frag.url) return;
-    clear();
-    const loader = new DefaultLoader(hls.config);
-    const item = {
-      url: frag.url,
-      loader,
-      result: null,
-      callback: null,
-      failed: false,
-    };
-    job = item;
-    const policy = hls.config.fragLoadPolicy.default;
-    const context = {
-      url: frag.url,
-      type: "media-fragment",
-      responseType: "arraybuffer",
-      frag,
-      part: null,
-    };
-    const config = {
-      loadPolicy: {
-        ...policy,
-        maxLoadTimeMs: 20000,
-        timeoutRetry: null,
-        errorRetry: null,
-      },
-      timeout: 20000,
-      maxRetry: 0,
-      retryDelay: 0,
-      maxRetryDelay: 0,
-    };
-    function finished(result) {
-      item.result = result;
-      item.callback?.(result);
-      if (result === null && job === item) clear();
-    }
-    loader.load(context, config, {
-      onSuccess(response, stats, _, network) {
-        finished(
-          response.data?.byteLength <= 6400000
-            ? { response, stats, network }
-            : null,
-        );
-      },
-      onError() {
-        finished(null);
-      },
-      onTimeout() {
-        finished(null);
-      },
-      onAbort() {
-        finished(null);
-      },
-      onProgress(stats) {
-        if (stats.loaded > 6400000) loader.abort();
-      },
-    });
-  }
-
-  class FragmentLoader {
-    constructor(config) {
-      this.normal = new DefaultLoader(config);
-      this.stats = this.normal.stats;
-      this.context = null;
-      this.claimed = null;
-      this.callbacks = null;
-      this.destroyed = false;
-    }
-    load(context, config, callbacks) {
-      this.context = context;
-      this.callbacks = callbacks;
-      const item = job;
+    if (idx < 0) return;
+    // On commit Hls.js owns the network; speculative requests must not compete.
+    const urls = list
+      .slice(idx, idx + 2)
+      .filter((f) => !f.encrypted && !f.byteRange?.length)
+      .map((f) => f.url);
+    for (const [url, job] of pending)
+      if (commit || !urls.includes(url)) {
+        job.abort();
+        pending.delete(url);
+      }
+    for (const url of commit ? [] : urls.slice(0, 1)) {
+      const u = new URL(url);
       if (
-        !enabled ||
-        !item ||
-        this.destroyed ||
-        !eligible(context.frag) ||
-        context.rangeEnd ||
-        context.part ||
-        item.url !== context.url
-      ) {
-        this.normal.load(context, config, callbacks);
-        return;
-      }
-      job = null;
-      this.claimed = item;
-      const deliver = (result) => {
-        if (this.destroyed || this.claimed !== item) return;
-        this.claimed = null;
-        item.callback = null;
-        if (!result) {
-          item.loader.destroy();
-          this.normal.load(context, config, callbacks);
-          return;
-        }
-        Object.assign(this.stats, result.stats);
-        item.loader.destroy();
-        callbacks.onProgress?.(
-          this.stats,
-          context,
-          result.response.data,
-          result.network,
-        );
-        if (this.destroyed) return;
-        callbacks.onSuccess(
-          result.response,
-          this.stats,
-          context,
-          result.network,
-        );
-      };
-      item.callback = deliver;
-      if (item.result) queueMicrotask(() => deliver(item.result));
-    }
-    abort() {
-      if (!this.claimed) {
-        this.normal.abort();
-        return;
-      }
-      const item = this.claimed;
-      this.claimed = null;
-      item.callback = null;
-      item.loader.destroy();
-      this.stats.aborted = true;
-      this.callbacks?.onAbort?.(this.stats, this.context, null);
-    }
-    destroy() {
-      this.destroyed = true;
-      if (this.claimed) {
-        this.claimed.callback = null;
-        this.claimed.loader.destroy();
-        this.claimed = null;
-      }
-      this.normal.destroy();
-    }
-    getCacheAge() {
-      return this.normal.getCacheAge?.() ?? null;
-    }
-    getResponseHeader(name) {
-      return this.normal.getResponseHeader?.(name) ?? null;
+        u.protocol !== "https:" ||
+        !/^p\d+\.streamvsmov\.com$/i.test(u.hostname) ||
+        u.search ||
+        pending.has(url)
+      )
+        continue;
+      const ctrl = new AbortController();
+      pending.set(url, ctrl);
+      const timer = setTimeout(() => ctrl.abort(), 13000);
+      fetch(url, {
+        signal: ctrl.signal,
+        credentials: "omit",
+        priority: commit ? "auto" : "low",
+      })
+        .then(async (r) => {
+          if (
+            !r.ok ||
+            !r.body ||
+            Number(r.headers.get("Content-Length")) > 6400000
+          ) {
+            ctrl.abort();
+            return;
+          }
+          const reader = r.body.getReader();
+          let size = 0;
+          while (size <= 6400000) {
+            const chunk = await reader.read();
+            if (chunk.done) return;
+            size += chunk.value.length;
+          }
+          ctrl.abort();
+        })
+        .catch(() => {})
+        .finally(() => {
+          clearTimeout(timer);
+          if (pending.get(url) === ctrl) pending.delete(url);
+        });
     }
   }
-
-  function bind(media, slider, engine) {
-    video = media;
-    seek = slider;
-    hls = engine;
-    if (!enabled) return;
-    let dragging = false;
-    seek.addEventListener("pointerdown", () => {
-      dragging = true;
+  seek.addEventListener(
+    "pointermove",
+    (e) => {
       clearTimeout(hover);
-    }, { signal });
-    const endDrag = () => {
-      dragging = false;
+      if (e.pointerType !== "mouse" || e.buttons || Date.now() - last < 1600)
+        return;
+      const r = seek.getBoundingClientRect(),
+        time = ((e.clientX - r.left) / r.width) * video.duration;
+      hover = setTimeout(() => {
+        last = Date.now();
+        warm(time, false);
+      }, 320);
+    },
+    { signal },
+  );
+  seek.addEventListener("pointerleave", () => clearTimeout(hover), { signal });
+  video.addEventListener(
+    "seeking",
+    () => {
       clearTimeout(hover);
-    };
-    seek.addEventListener("pointerup", endDrag, { signal });
-    seek.addEventListener("pointercancel", endDrag, { signal });
-    // Pointer dragging exposes the exact slider value, including on touch.
-    // Wait for a stable position to avoid starting requests for every movement.
-    seek.addEventListener("input", () => {
-      if (!dragging) return;
-      clearTimeout(hover);
-      const time = Number(seek.value);
-      hover = setTimeout(() => warm(time), 320);
-    }, { signal });
-    seek.addEventListener(
-      "pointermove",
-      (e) => {
-        clearTimeout(hover);
-        if (e.pointerType !== "mouse" || e.buttons || Date.now() - last < 1600)
-          return;
-        const r = seek.getBoundingClientRect();
-        const time = ((e.clientX - r.left) / r.width) * video.duration;
-        hover = setTimeout(() => {
-          last = Date.now();
-          warm(time);
-        }, 320);
-      },
-      { signal },
-    );
-    seek.addEventListener("pointerleave", () => clearTimeout(hover), {
-      signal,
-    });
-    video.addEventListener(
-      "seeking",
-      () => {
-        clearTimeout(hover);
-        if (job && fragmentAt(video.currentTime)?.url !== job.url) clear();
-      },
-      { signal },
-    );
-  }
-
-  return { FragmentLoader, bind };
+      warm(video.currentTime, true);
+    },
+    { signal },
+  );
 }

@@ -1,6 +1,6 @@
-import { resolveEpisode } from "./source.js?v=12.5";
-import { film, read, record, esc, plain, image, write } from "./api.js?v=12.5";
-import { direct } from "./player.js?v=12.5";
+import { resolveEpisode } from "./source.js?v=12.4";
+import { film, read, record, esc, plain, image, write } from "./api.js?v=12.4";
+import { direct } from "./player.js?v=12.4";
 export async function watch(slug, source = film(slug)) {
   const { movie, episodes = [] } = await source;
   const groups = episodes;
