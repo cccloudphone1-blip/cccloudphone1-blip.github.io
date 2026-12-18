@@ -9,8 +9,8 @@ import {
   write,
   loadScript,
   esc,
-} from "./api.js?v=12.4";
-import { showDetail, search, historyPanel } from "./details.js?v=12.4";
+} from "./api.js?v=12.5";
+import { showDetail, search, historyPanel } from "./details.js?v=12.5";
 const path = location.pathname.split("/");
 const boot = document.querySelector("#boot");
 if ("serviceWorker" in navigator)
@@ -18,7 +18,7 @@ if ("serviceWorker" in navigator)
     "load",
     () =>
       navigator.serviceWorker
-        .register("/sw.js?v=12.4", { updateViaCache: "none" })
+        .register("/sw.js?v=12.5", { updateViaCache: "none" })
         .catch(() => {}),
     { once: true },
   );
@@ -35,7 +35,7 @@ async function home() {
     const link = document.createElement("link");
     link.rel = "preload";
     link.as = "script";
-    link.href = "/aurora/" + name + ".js?v=12.4";
+    link.href = "/aurora/" + name + ".js?v=12.5";
     document.head.append(link);
   }
   const hot = read("selection", null);
@@ -295,7 +295,7 @@ try {
       early?.slug === path[2]
         ? early.result.then((d) => d || film(path[2]))
         : film(path[2]);
-    await (await import("./watch.js?v=12.4")).watch(path[2], data);
+    await (await import("./watch.js?v=12.5")).watch(path[2], data);
     boot.remove();
   } else await home();
 } catch {

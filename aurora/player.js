@@ -1,5 +1,5 @@
-import { seekAhead } from "./seek.js?v=12.4";
-import { loadScript } from "./api.js?v=12.4";
+import { createSeekPrefetch } from "./seek.js?v=12.5";
+import { loadScript } from "./api.js?v=12.5";
 let engine;
 export function direct(host, ep, { resume, save, next, fallback }) {
   host.innerHTML = `<video playsinline preload="metadata" crossorigin="anonymous"></video><span role="status" class="buffer">Đang tải…</span>
@@ -316,7 +316,12 @@ export function direct(host, ep, { resume, save, next, fallback }) {
       await engine;
       if (events.signal.aborted) return;
       if (Hls.isSupported()) {
+        const prefetch = createSeekPrefetch(
+          Hls.DefaultConfig.loader,
+          events.signal,
+        );
         hls = new Hls({
+          fLoader: prefetch.FragmentLoader,
           renderTextTracksNatively: !ep.subtitles?.length,
           capLevelToPlayerSize: true,
           maxBufferLength: 24,
@@ -324,7 +329,7 @@ export function direct(host, ep, { resume, save, next, fallback }) {
           backBufferLength: 30,
           startFragPrefetch: true,
         });
-        seekAhead(v, seek, hls, events.signal);
+        prefetch.bind(v, seek, hls);
         hls.on(Hls.Events.ERROR, (_, err) => {
           if (err.fatal) fail();
         });
