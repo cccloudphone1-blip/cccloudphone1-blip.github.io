@@ -336,8 +336,10 @@ export function direct(host, ep, { resume, save, next, fallback, poster }) {
           fLoader: prefetch.FragmentLoader,
           renderTextTracksNatively: !ep.subtitles?.length,
           capLevelToPlayerSize: true,
-          maxBufferLength: 24,
-          maxMaxBufferLength: 48,
+          // A click in the last 250 ms must not skip ahead and then backtrack.
+          maxFragLookUpTolerance: 0.03,
+          maxBufferLength: 18,
+          maxMaxBufferLength: 36,
           backBufferLength: 30,
           startFragPrefetch: true,
         });

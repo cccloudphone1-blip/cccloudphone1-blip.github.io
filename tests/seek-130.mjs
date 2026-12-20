@@ -159,29 +159,9 @@ async function check(expected) {
   }
   seek.dispatchEvent(new Event("pointerup"));
   assert.equal(FakeLoader.requests - count, expected);
-  if (expected === 2)
-    await Promise.all(
-      [prev, frag].map(
-        (f) =>
-          new Promise((resolve) => {
-            const loader = new probe.FragmentLoader(hls.config);
-            loader.load(
-              { url: f.url, frag: f, responseType: "arraybuffer" },
-              {},
-              {
-                onSuccess: () => {
-                  loader.destroy();
-                  resolve();
-                },
-              },
-            );
-          }),
-      ),
-    );
-  assert.equal(FakeLoader.requests - count, expected);
   ctrl.abort();
 }
-await check(2);
+await check(1);
 navigator.connection.saveData = true;
 await check(0);
 navigator.connection.saveData = false;
@@ -190,5 +170,78 @@ await check(1);
 frag.url = target + "?signed=1";
 await check(0);
 console.log(
-  "PASS touch jitter, adjacent reuse, saveData, 3g and query exclusion",
+  "PASS touch jitter, one pending segment, saveData, 3g and query exclusion",
 );
+
+Object.assign(prev, { type: "main", sn: 1, cc: 0, level: 0 });
+Object.assign(frag, { url: target, type: "main", sn: 2, cc: 0, level: 0 });
+video.seeking = true;
+navigator.connection.effectiveType = "4g";
+async function click(expected, reuse = false) {
+  const ctrl = new AbortController();
+  const probe = createSeekPrefetch(FakeLoader, ctrl.signal);
+  probe.bind(video, seek, hls);
+  const first = new probe.FragmentLoader(hls.config),
+    second = new probe.FragmentLoader(hls.config);
+  const before = FakeLoader.requests;
+  let delivered = 0;
+  const cb = { onSuccess: () => delivered++ };
+  first.load({ url: prev.url, frag: prev }, {}, cb);
+  assert.equal(FakeLoader.requests - before, expected);
+  if (reuse) {
+    second.load({ url: frag.url, frag }, {}, cb);
+    assert.equal(FakeLoader.requests - before, 2);
+    await new Promise((r) => setTimeout(r, 1100));
+    assert.equal(delivered, 2);
+  }
+  first.destroy();
+  second.destroy();
+  ctrl.abort();
+}
+await click(2, true);
+for (const patch of [
+  { encrypted: true },
+  { url: target + "?token=test" },
+  { cc: 1 },
+  { level: 2 },
+  { sn: 3 },
+  { gap: true },
+  { byteRange: [10, 30] },
+]) {
+  const original = { ...frag };
+  Object.assign(frag, patch);
+  await click(1);
+  for (const k of Object.keys(patch)) delete frag[k];
+  Object.assign(frag, original);
+}
+navigator.connection.downlink = 2;
+await click(1);
+navigator.connection.downlink = 10;
+document.hidden = true;
+await click(1);
+document.hidden = false;
+video.buffered = { length: 1, start: () => 18, end: () => 27 };
+await click(1);
+video.buffered = { length: 0 };
+video.seeking = false;
+await click(1);
+console.log("PASS click overlap only when needed, no duplicate transfer");
+Object.assign(frag, { url: target, type: "main", sn: 2, cc: 0, level: 0 });
+video.seeking = true;
+video.currentTime = 19.7;
+video.paused = false;
+const testEnd = new AbortController();
+const edge = createSeekPrefetch(FakeLoader, testEnd.signal);
+edge.bind(video, seek, hls);
+const count = FakeLoader.requests;
+const requested = new edge.FragmentLoader(hls.config);
+requested.load({ url: prev.url, frag: prev }, {}, { onSuccess() {} });
+await Promise.resolve();
+assert.equal(FakeLoader.requests - count, 2);
+const successor = new edge.FragmentLoader(hls.config);
+successor.load({ url: frag.url, frag }, {}, { onSuccess() {} });
+assert.equal(FakeLoader.requests - count, 2);
+successor.destroy();
+requested.destroy();
+testEnd.abort();
+console.log("PASS bounded overlap on a click near the end");

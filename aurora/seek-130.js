@@ -1,5 +1,5 @@
 /*
- * Hand at most two fragments to Hls.js, with no persistent video cache.
+ * Keep at most one pending target. Never store video persistently.
  * Keep the original loader for real requests, retries, and statistics.
  */
 // Native range values use the track between the two thumb centres.
@@ -15,7 +15,7 @@ export function pointerTime(slider, x, duration) {
 
 export function createSeekPrefetch(DefaultLoader, signal) {
   const jobs = new Map();
-  let targetUrl, companion, expiry;
+  let targetUrl, expiry, lastDelivered;
   let hls, video, seek, hover;
   let pending,
     last = -Infinity;
@@ -29,7 +29,7 @@ export function createSeekPrefetch(DefaultLoader, signal) {
 
   function clear() {
     cancelPending();
-    clearTimeout(companion);
+
     clearTimeout(expiry);
     targetUrl = null;
     const old = [...jobs.values()];
@@ -45,7 +45,9 @@ export function createSeekPrefetch(DefaultLoader, signal) {
       return (
         u.protocol === "https:" &&
         /^p\d+\.streamvsmov\.com$/i.test(u.hostname) &&
-        !u.search
+        !u.search &&
+        !u.username &&
+        !u.password
       );
     } catch {
       return false;
@@ -56,12 +58,108 @@ export function createSeekPrefetch(DefaultLoader, signal) {
     const level = hls.levels[hls.loadLevel >= 0 ? hls.loadLevel : 0];
     if (!level?.details || level.details.live || !Number.isFinite(time))
       return null;
-    return level.details.fragments.find(
-      (f) => f.start <= time && time < f.start + f.duration,
-    );
+    const fragments = level.details.fragments;
+    let low = 0,
+      high = fragments.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (fragments[mid].start <= time) low = mid + 1;
+      else high = mid;
+    }
+    const f = fragments[low - 1];
+    return f && time < f.start + f.duration ? f : null;
   }
 
-  function warm(time, exact) {
+  // Hls.js sometimes starts one segment before the seek point to find
+  // a keyframe. Start the requested segment alongside that specific load.
+  // Tying this to the loader avoids guessing a neighbour on every click.
+  function overlapTarget(context) {
+    const connection = navigator.connection;
+    if (
+      !enabled ||
+      !video?.seeking ||
+      hls.levels.length !== 1 ||
+      signal.aborted ||
+      document.hidden ||
+      connection?.saveData ||
+      /[23]g/.test(connection?.effectiveType || "") ||
+      connection?.downlink < 4 ||
+      context.part ||
+      context.rangeEnd ||
+      !eligible(context.frag) ||
+      context.frag.type !== "main"
+    )
+      return;
+    for (let i = 0; i < video.buffered.length; i++) {
+      if (
+        video.buffered.start(i) <= video.currentTime &&
+        video.currentTime < video.buffered.end(i)
+      )
+        return;
+    }
+    const target = fragmentAt(video.currentTime);
+    const first = context.frag;
+    // If almost no video remains after the click, fetch the immediate
+    // successor while decoding the target. Only one spare request is allowed.
+    if (
+      target?.url === context.url &&
+      !video.paused &&
+      !target.gap &&
+      target.start + target.duration - video.currentTime < 2
+    ) {
+      const following = fragmentAt(target.start + target.duration + 0.01);
+      if (
+        !eligible(following) ||
+        following.gap ||
+        following.sn !== first.sn + 1 ||
+        following.cc !== first.cc ||
+        following.level !== first.level ||
+        following.url === first.url ||
+        following.url === lastDelivered
+      )
+        return;
+      queueMicrotask(() => {
+        if (
+          signal.aborted ||
+          document.hidden ||
+          video.paused ||
+          jobs.size ||
+          fragmentAt(video.currentTime)?.url !== first.url
+        )
+          return;
+        for (let i = 0; i < video.buffered.length; i++) {
+          if (
+            video.buffered.start(i) <= following.start &&
+            video.buffered.end(i) > following.start
+          )
+            return;
+        }
+        targetUrl = first.url;
+        clearTimeout(expiry);
+        expiry = setTimeout(clear, 25000);
+        loadFragment(following);
+      });
+      return;
+    }
+    if (
+      !eligible(target) ||
+      target.gap ||
+      target.cc !== first.cc ||
+      target.level !== first.level ||
+      Math.abs(target.sn - first.sn) !== 1 ||
+      target.url === context.url ||
+      jobs.has(target.url) ||
+      target.url === lastDelivered
+    )
+      return;
+    if (targetUrl !== target.url) clear();
+    targetUrl = target.url;
+    clearTimeout(expiry);
+    expiry = setTimeout(clear, 25000);
+    loadFragment(target);
+  }
+
+  function warm(time) {
     if (
       document.hidden ||
       signal.aborted ||
@@ -75,7 +173,7 @@ export function createSeekPrefetch(DefaultLoader, signal) {
         return;
     }
     const frag = fragmentAt(time);
-    if (!eligible(frag)) return;
+    if (!eligible(frag) || frag.url === lastDelivered) return;
     if (targetUrl !== frag.url) {
       clear();
       targetUrl = frag.url;
@@ -86,33 +184,6 @@ export function createSeekPrefetch(DefaultLoader, signal) {
       expiry = setTimeout(clear, 25000);
       loadFragment(frag);
     }
-    // A settled drag can need the preceding GOP for decoding. Avoid doubling
-    // speculative traffic for hover and slow or metered connections.
-    if (
-      !exact ||
-      navigator.connection?.effectiveType === "3g" ||
-      navigator.connection?.downlink < 4 ||
-      jobs.size > 1
-    )
-      return;
-    const previous = fragmentAt(frag.start - 0.01);
-    if (
-      !eligible(previous) ||
-      previous.url === frag.url ||
-      previous.cc !== frag.cc
-    )
-      return;
-    clearTimeout(companion);
-    companion = setTimeout(() => {
-      if (
-        !signal.aborted &&
-        !document.hidden &&
-        targetUrl === frag.url &&
-        jobs.has(frag.url) &&
-        !navigator.connection?.saveData
-      )
-        loadFragment(previous);
-    }, 240);
   }
 
   function loadFragment(frag) {
@@ -187,17 +258,24 @@ export function createSeekPrefetch(DefaultLoader, signal) {
     load(context, config, callbacks) {
       this.context = context;
       this.callbacks = callbacks;
+      if (this.destroyed) return;
       const item = jobs.get(context.url);
+      if (!item) overlapTarget(context);
       if (
         !enabled ||
         !item ||
-        this.destroyed ||
         !eligible(context.frag) ||
         context.rangeEnd ||
         context.part ||
         item.url !== context.url
       ) {
-        this.normal.load(context, config, callbacks);
+        this.normal.load(context, config, {
+          ...callbacks,
+          onSuccess(...args) {
+            if (context.frag?.type === "main") lastDelivered = context.url;
+            callbacks.onSuccess(...args);
+          },
+        });
         return;
       }
       jobs.delete(item.url);
@@ -211,6 +289,7 @@ export function createSeekPrefetch(DefaultLoader, signal) {
           this.normal.load(context, config, callbacks);
           return;
         }
+        lastDelivered = context.url;
         Object.assign(this.stats, result.stats);
         item.loader.destroy();
         callbacks.onProgress?.(
@@ -267,7 +346,7 @@ export function createSeekPrefetch(DefaultLoader, signal) {
     let dragging = false;
     function plan(time, exact) {
       const frag = fragmentAt(time);
-      if (frag?.url !== targetUrl) clearTimeout(companion);
+
       if (!eligible(frag) || (!exact && jobs.has(frag.url))) {
         cancelPending();
         return;
@@ -286,7 +365,7 @@ export function createSeekPrefetch(DefaultLoader, signal) {
         () => {
           const target = pending.time;
           pending = null;
-          warm(target, exact);
+          warm(target);
         },
         Math.max(exact ? 95 : 190, cooldown),
       );
@@ -301,7 +380,7 @@ export function createSeekPrefetch(DefaultLoader, signal) {
     );
     const endDrag = () => {
       dragging = false;
-      clearTimeout(companion);
+
       cancelPending();
     };
     seek.addEventListener("pointerup", endDrag, { signal });
@@ -347,7 +426,7 @@ export function createSeekPrefetch(DefaultLoader, signal) {
       "seeking",
       () => {
         cancelPending();
-        clearTimeout(companion);
+
         if (targetUrl && fragmentAt(video.currentTime)?.url !== targetUrl)
           clear();
       },

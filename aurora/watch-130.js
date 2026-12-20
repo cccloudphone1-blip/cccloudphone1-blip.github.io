@@ -115,7 +115,10 @@ export async function watch(slug, source = film(slug)) {
       b.textContent = title;
       b.className = "glass";
       b.setAttribute("aria-pressed", i === index);
-      b.onclick = () => action(i);
+      b.onclick = () => {
+        if (i !== index || !pick.querySelector('[aria-pressed="true"]'))
+          action(i);
+      };
       node.append(b);
     });
   };
@@ -157,8 +160,8 @@ export async function watch(slug, source = film(slug)) {
     );
     record(movie, group, episode);
     function embed() {
-      mark("embed");
       if (version !== token) return;
+      mark("embed");
       dispose();
       dispose = () => {};
       if (!/^https:\/\//i.test(ep.link_embed || "")) {
@@ -190,6 +193,7 @@ export async function watch(slug, source = film(slug)) {
       }
       frame.addEventListener("load", clear, { once: true });
       dispose = () => {
+        frame.removeEventListener("load", clear);
         clear();
         frame.remove();
       };
@@ -249,6 +253,14 @@ export async function watch(slug, source = film(slug)) {
       });
     }
     original.onclick = () => {
+      if (screen.querySelector("iframe")) {
+        if (own.disabled) {
+          request?.abort();
+          request = null;
+          mark("embed");
+        }
+        return;
+      }
       preferred = false;
       select(group, episode);
     };
