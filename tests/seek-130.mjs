@@ -261,3 +261,24 @@ targetLoader.destroy();
 earlier.destroy();
 atStart.abort();
 console.log("PASS previous keyframe request reused without a second download");
+const next = { ...frag, url: target + "-next", start: 26, sn: 3 };
+hls.levels[0].details.fragments.push(next);
+video.currentTime = 25.8;
+const testChain = new AbortController();
+const chain = createSeekPrefetch(FakeLoader, testChain.signal);
+chain.bind(video, seek, hls);
+const chainCount = FakeLoader.requests;
+const loaders = [];
+for (const f of [prev, frag, next]) {
+  const loader = new chain.FragmentLoader(hls.config);
+  loaders.push(loader);
+  loader.load({ url: f.url, frag: f }, {}, { onSuccess() {} });
+  await Promise.resolve();
+  if (f === prev) {
+    assert.equal(FakeLoader.requests - chainCount, 2);
+    await new Promise((r) => setTimeout(r, 1050));
+  } else assert.equal(FakeLoader.requests - chainCount, 3);
+}
+loaders.forEach((l) => l.destroy());
+testChain.abort();
+console.log("PASS predecessor, target and continuation requested once each");

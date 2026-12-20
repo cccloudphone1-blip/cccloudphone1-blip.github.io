@@ -263,7 +263,8 @@ export function createSeekPrefetch(DefaultLoader, signal) {
       this.callbacks = callbacks;
       if (this.destroyed) return;
       const item = jobs.get(context.url);
-      if (!item) overlapTarget(context);
+      // Keep the next request moving when HLS claims the target after a keyframe.
+      if (!item || context.url === targetUrl) overlapTarget(context);
       if (
         !enabled ||
         !item ||
