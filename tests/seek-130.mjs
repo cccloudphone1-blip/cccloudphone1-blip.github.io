@@ -245,7 +245,7 @@ successor.destroy();
 requested.destroy();
 testEnd.abort();
 console.log("PASS bounded overlap on a click near the end");
-video.currentTime = 20.1;
+video.currentTime = 20.9;
 const atStart = new AbortController();
 const begin = createSeekPrefetch(FakeLoader, atStart.signal);
 begin.bind(video, seek, hls);

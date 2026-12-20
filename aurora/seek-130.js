@@ -101,7 +101,9 @@ export function createSeekPrefetch(DefaultLoader, signal) {
     const first = context.frag;
     // A click just after the boundary may need the preceding keyframe.
     // Near the end, the next fragment is needed almost immediately.
-    const nearStart = target && video.currentTime - target.start < 0.25;
+    const nearStart =
+      target &&
+      video.currentTime - target.start < Math.min(1, target.duration / 4);
     if (
       target?.url === context.url &&
       !video.paused &&
