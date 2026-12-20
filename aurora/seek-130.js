@@ -99,23 +99,26 @@ export function createSeekPrefetch(DefaultLoader, signal) {
     }
     const target = fragmentAt(video.currentTime);
     const first = context.frag;
-    // If almost no video remains after the click, fetch the immediate
-    // successor while decoding the target. Only one spare request is allowed.
+    // A click just after the boundary may need the preceding keyframe.
+    // Near the end, the next fragment is needed almost immediately.
+    const nearStart = target && video.currentTime - target.start < 0.25;
     if (
       target?.url === context.url &&
       !video.paused &&
       !target.gap &&
-      target.start + target.duration - video.currentTime < 2
+      (nearStart || target.start + target.duration - video.currentTime < 2)
     ) {
-      const following = fragmentAt(target.start + target.duration + 0.01);
+      const adjacent = fragmentAt(
+        nearStart ? target.start - 0.01 : target.start + target.duration + 0.01,
+      );
       if (
-        !eligible(following) ||
-        following.gap ||
-        following.sn !== first.sn + 1 ||
-        following.cc !== first.cc ||
-        following.level !== first.level ||
-        following.url === first.url ||
-        following.url === lastDelivered
+        !eligible(adjacent) ||
+        adjacent.gap ||
+        adjacent.sn !== first.sn + (nearStart ? -1 : 1) ||
+        adjacent.cc !== first.cc ||
+        adjacent.level !== first.level ||
+        adjacent.url === first.url ||
+        adjacent.url === lastDelivered
       )
         return;
       queueMicrotask(() => {
@@ -129,15 +132,15 @@ export function createSeekPrefetch(DefaultLoader, signal) {
           return;
         for (let i = 0; i < video.buffered.length; i++) {
           if (
-            video.buffered.start(i) <= following.start &&
-            video.buffered.end(i) > following.start
+            video.buffered.start(i) <= adjacent.start &&
+            video.buffered.end(i) > adjacent.start
           )
             return;
         }
         targetUrl = first.url;
         clearTimeout(expiry);
         expiry = setTimeout(clear, 25000);
-        loadFragment(following);
+        loadFragment(adjacent);
       });
       return;
     }
