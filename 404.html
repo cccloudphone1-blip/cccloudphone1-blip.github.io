@@ -1,4 +1,4 @@
-<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>h0syh0aπg Cinema — Aurora V12</title><meta name="theme-color" content="#090a0d"><link rel="preconnect" href="https://vsmov.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="modulepreload" href="/aurora/api.js?v=12.6"><link rel="modulepreload" href="/aurora/details-126.js?v=12.6"><link rel="modulepreload" href="/aurora/main-129.js?v=12.9"><script>
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>h0syh0aπg Cinema — Aurora V12</title><meta name="theme-color" content="#090a0d"><link rel="preconnect" href="https://vsmov.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="modulepreload" href="/aurora/api.js?v=12.6"><link rel="modulepreload" href="/aurora/details-126.js?v=12.6"><link rel="modulepreload" href="/aurora/main-130.js?v=13.0"><script>
 (() => {
   const slug = location.pathname.match(/^\/xem-phim\/([a-z0-9_-]{1,250})\/?$/i)?.[1];
   if (!slug) {
@@ -25,9 +25,9 @@
     }
     return data;
   }).catch(() => null).finally(() => clearTimeout(timeout)) };
-  for (const name of ["watch-126", "player-126"]) {
+  for (const name of ["watch-130", "player-130"]) {
     const link = document.createElement("link");
-    link.rel="modulepreload"; link.href="/aurora/"+name+".js?v=12.6";
+    link.rel="modulepreload"; link.href="/aurora/"+name+".js?v=13.0";
     document.head.append(link);
   }
 })();
@@ -59,4 +59,4 @@
  hero.replaceChildren(eye,title,meta,actions);
 })();
 </script>
-<script type="module" src="/aurora/main-129.js?v=12.9"></script></body></html>
+<script type="module" src="/aurora/main-130.js?v=13.0"></script></body></html>

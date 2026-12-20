@@ -1,10 +1,10 @@
 // Ignore all routes except our own exact, versioned shell assets.
-const version = "12.9";
+const version = "13.0";
 const key = "h0syh0ang-cinema-" + version;
 const files = [
   "v12.css",
   "runtime-129.css",
-  "main-129.js",
+  "main-130.js",
   "api.js",
   "details-126.js",
   "selection.js",
@@ -12,17 +12,23 @@ const files = [
   "experiences.js",
   "library.js",
   "motion.js",
-  "watch-126.js",
+  "watch-130.js",
   "source.js",
-  "seek-126.js",
-  "player-126.js",
+  "seek-130.js",
+  "player-130.js",
   "hls.js",
 ].map(
   (name) =>
     "/aurora/" +
     name +
     "?v=" +
-    (name.includes("-129") ? version : name.includes("-127") ? "12.7" : "12.6"),
+    (name === "hls.js"
+      ? "12.5"
+      : name.includes("-130")
+        ? version
+        : name.includes("-129")
+          ? "12.9"
+          : "12.6"),
 );
 const shell = [
   "/index.html",
